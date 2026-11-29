@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#1E1A17"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cheeto Picks"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><style>:root{color-scheme:light}html,body{margin:0}</style><title>Cheeto Picks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
@@ -188,6 +189,79 @@ footer { border-top: 1px solid var(--line); padding-top: 14px; display: flex; fl
   table.stack td.full::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+/* ===== polish layer: glow, motion, depth (styling only) ===== */
+::selection { background: var(--accent); color: var(--accent-ink); }
+html { scroll-behavior: smooth; }
+body { background-image: radial-gradient(900px 380px at 85% -80px, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%); background-repeat: no-repeat; }
+.top { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px); }
+.brand svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.tabs button, .themebtn, .seg button, .toggle { transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.tabs button:active, .seg button:active, .toggle:active { transform: scale(.97); }
+.tabs button[aria-selected="true"] { box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--ink) 45%, transparent); }
+.seg button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+
+/* hero: ember glow + sweep line */
+.hero { position: relative; overflow: hidden; isolation: isolate;
+  box-shadow: 0 18px 40px -22px rgba(255,138,61,.45), 0 2px 0 rgba(255,255,255,.04) inset; }
+.hero::before { content: ""; position: absolute; z-index: -1; width: 520px; height: 520px; right: -140px; top: -300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,138,61,.38), transparent 62%); animation: ember 7s ease-in-out infinite alternate; }
+.hero::after { content: ""; position: absolute; z-index: -1; left: 0; bottom: 0; height: 4px; width: 38%;
+  background: linear-gradient(90deg, transparent, #fff8, transparent); animation: sweep 5.5s ease-in-out infinite; }
+.hero h1 { background: linear-gradient(180deg, #fff 30%, #FFD2B0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cell { transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+.cell:hover { transform: translateY(-3px); border-color: rgba(255,138,61,.55); background: rgba(255,138,61,.09); }
+.cell b { text-shadow: 0 0 18px rgba(255,138,61,.45); }
+.chip { transition: background .2s ease, border-color .2s ease; }
+.chip:hover { background: rgba(255,138,61,.16); border-color: rgba(255,138,61,.5); }
+
+/* cards: lift, accent edge, entrance */
+.card { position: relative; overflow: hidden; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+  box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 8px 18px -16px rgba(0,0,0,.35); animation: rise .45s ease both; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent), transparent 75%); opacity: .0; transition: opacity .22s ease; }
+.card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 16px 32px -18px color-mix(in srgb, var(--accent) 60%, transparent), 0 2px 0 rgba(0,0,0,.02); }
+.card:hover::before { opacity: 1; }
+.cards .card:nth-child(2) { animation-delay: .04s; } .cards .card:nth-child(3) { animation-delay: .08s; }
+.cards .card:nth-child(4) { animation-delay: .12s; } .cards .card:nth-child(5) { animation-delay: .16s; }
+.cards .card:nth-child(6) { animation-delay: .20s; } .cards .card:nth-child(n+7) { animation-delay: .24s; }
+.meter i { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #000), var(--accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent); animation: grow .8s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+.gapnum { text-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+.dumb .dot.model { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* pills: Strong gets a soft glow, wins/losses read at a glance */
+.pill { transition: transform .15s ease; }
+.pill.Strong, .pill.W { box-shadow: 0 0 0 1px color-mix(in srgb, var(--good-fg) 25%, transparent), 0 0 12px -2px color-mix(in srgb, var(--good-fg) 45%, transparent); }
+.pill.L { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad-fg) 22%, transparent); }
+.pos, .neg { font-variant-numeric: tabular-nums; }
+
+/* tables / rows */
+tbody tr { transition: background .15s ease; }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.empty { background-image: linear-gradient(135deg, transparent 60%, color-mix(in srgb, var(--accent) 6%, transparent)); }
+
+/* inputs */
+input[type=search], input[type=text], input[type=password] { transition: border-color .18s ease, box-shadow .18s ease; }
+input[type=search]:focus, input[type=text]:focus, input[type=password]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* scrollbar */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 55%, var(--line)) transparent; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ember { from { transform: translate(0,0) scale(1); opacity: .75; } to { transform: translate(-40px,26px) scale(1.18); opacity: 1; } }
+@keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero::before, .hero::after, .card, .meter i { animation: none !important; }
+  .card:hover, .cell:hover { transform: none; } html { scroll-behavior: auto; }
+}
+
+@media (max-width: 760px) {
+  .bottom { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 -8px 24px -18px rgba(0,0,0,.4); }
+  .bottom button { white-space: nowrap; font-size: 10.5px; letter-spacing: .03em; transition: color .18s ease, transform .18s ease; }
+  .bottom button:active { transform: scale(.94); }
+  .bottom button[aria-selected="true"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
+}
 </style>
 
 <div class="shell">
@@ -629,6 +703,9 @@ function viewRun() {
       <button class="btn alt" id="openout">Open spreadsheets folder</button></div>
       <p class="small ${s.code ? "err" : "muted"}" id="runmsg">${running ? "Running: " + esc((s.labels || {})[s.name] || s.name) + ". Getting picks takes a few minutes." : s.name ? (s.code === 0 ? "Finished." : "Stopped with an error. Read the log below.") : "Nothing running."}</p>
       <pre class="log" id="log">${esc(log) || "The log appears here."}</pre></div>
+    <div class="panel"><h3>NFL runs</h3><p class="note">Runs on GitHub (a few minutes). Find edges costs 6 odds credits, closing prices cost 3, and results costs nothing but also posts the weekly NFL results to Discord. They also run by themselves Thursday, Saturday, Sunday and Monday, with a results update on Tuesday. What they find shows on the NFL tab.</p>
+      <div class="row"><button class="btn" data-nfl="picks">Find edges now (6 credits)</button> <button class="btn" data-nfl="close">Save closing prices (3)</button> <button class="btn alt" data-nfl="report">Post NFL results to Discord</button></div>
+      <p class="small muted" id="nflmsg"></p></div>
     ${viewSite()}${viewCloud()}${viewDiscord()}</section>`;
 }
 
@@ -650,8 +727,14 @@ function viewNflSoon() {
 /* ---------- NFL sharp test (private: shown only in the Mac app, never on the public site) ---------- */
 async function loadNfl() {
   try { state.nfl = await (await fetch("/api/nfl")).json(); } catch (e) { state.nfl = { edges: [], clv: [], source: "none" }; }
-  if (state.tab === "nfltest") render();
+  if (state.tab === "nfltest" || state.tab === "nfl") render();
 }
+async function loadNflPublic() {      // the public site: the cloud NFL run posts nfl.json next to this page
+  const none = { edges: [], clv: [], slate: [], model: [], graded: [], board: null, log: 0, usage: null, source: "none" };
+  try { const r = await fetch("nfl.json?t=" + Date.now(), { cache: "no-store" }); state.nfl = r.ok ? Object.assign(none, await r.json()) : none; } catch (e) { state.nfl = none; }
+  if (state.tab === "nfl") render();
+}
+const loadNflAny = () => state.local ? loadNfl() : loadNflPublic();
 function modelSection(d) {
   const log = d.model || [], b = d.board, now = Date.now();
   const sl = v => v === 0 ? "PK" : (v > 0 ? "+" : "") + String(Math.round(v * 10) / 10);
@@ -707,16 +790,16 @@ function nflStat(title, note, groups) {
       const u = g.rows.reduce((a, r) => a + r.u, 0), st = g.rows.reduce((a, r) => a + r.st, 0), c = u > 0 ? "pos" : u < 0 ? "neg" : "";
       return `<tr><td class="full">${esc(g.name)}</td><td class="n" data-label="Picks">${g.rows.length}</td><td class="n" data-label="Record">${w}-${l}${p ? "-" + p : ""}</td><td class="n" data-label="Win %">${w + l ? Math.round(w / (w + l) * 100) + "%" : "–"}</td><td class="n ${c}" data-label="Units">${f2(u)}</td><td class="n ${c}" data-label="ROI">${st ? (u / st > 0 ? "+" : "") + (u / st * 100).toFixed(1) + "%" : "–"}</td></tr>`; }).join("") + `</tbody></table></div>`;
 }
-function nflDisagree(d) {
+function nflDisagree(d, filt, recOnly) {
   const log = (d.model || []).filter(r => r.ver === "v2"), now = Date.now(), slate = d.slate || [];
   const sl = v => v === 0 ? "PK" : (v > 0 ? "+" : "") + String(Math.round(v * 10) / 10);
   const items = [];
   log.filter(r => { const t = okd(r.kickoff_utc); return t && t.getTime() > now && t.getTime() < nflWeekEnd(); }).forEach(r => {
     const when = r.kickoff_utc;
-    if (r.spread_gap != null && Math.abs(r.spread_gap) >= 1.5) items.push({ r, type: "spreads", gap: Math.abs(r.spread_gap), side: r.spread_side,
+    if (r.spread_gap != null && Math.abs(r.spread_gap) >= 1.5 && (!filt || filt(r, "spreads"))) items.push({ r, type: "spreads", gap: Math.abs(r.spread_gap), side: r.spread_side,
       lean: r.spread_side === "home" ? `${r.home_name} ${sl(-r.mkt_spread)}` : `${r.away_name} ${sl(r.mkt_spread)}`,
       la: `${r.home_name} ${sl(-r.mkt_spread)}`, lb: `${r.home_name} ${sl(-r.fair_spread)}`, a: -r.mkt_spread, b: -r.fair_spread });
-    if (r.total_gap != null && r.mkt_total != null && Math.abs(r.total_gap) >= 2) items.push({ r, type: "totals", gap: Math.abs(r.total_gap), side: r.total_side,
+    if (r.total_gap != null && r.mkt_total != null && Math.abs(r.total_gap) >= (recOnly ? 3 : 2) && (!filt || filt(r, "totals"))) items.push({ r, type: "totals", gap: Math.abs(r.total_gap), side: r.total_side,
       lean: `${r.total_side === "over" ? "Over" : "Under"} ${r.mkt_total}`, la: String(r.mkt_total), lb: Number(r.fair_total).toFixed(1), a: r.mkt_total, b: r.fair_total });
   });
   items.sort((x, y) => y.gap - x.gap);
@@ -830,18 +913,215 @@ document.addEventListener("click", async e => {
   b.disabled = false; msg.className = "small " + (res.ok ? "" : "err"); msg.textContent = res.message || "The app did not answer. Close the Terminal window running Cheeto Picks, open it again, and retry.";
 });
 
+/* ---------- NFL tab: same layout as the college tabs (This week / Price edges / Record / How it works) ---------- */
+const NFLB = { games: "3,114", years: "2015 to 2026", all: "50.6%", sp: "54.4%", spn: 373, tt: "56.7%", ttn: 90 };
+const NFLN = { spread: "Point spread", total: "Total points", moneyline: "Winner (moneyline)" };
+const nflSl = v => v === 0 ? "PK" : (v > 0 ? "+" : "") + String(Math.round(v * 10) / 10);
+const nflSubs = [["week", "This week"], ["edges", "Price edges"], ["record", "Record"], ["how", "How it works"]];
+function nflNav() {
+  const s = state.nflSub || "week";
+  return `<div class="filters" role="group" aria-label="NFL sections"><div class="seg">${nflSubs.map(([k, n]) => `<button data-nsub="${k}" aria-pressed="${s === k}">${n}</button>`).join("")}</div></div>`;
+}
+function nflWarn() {
+  return `<div class="panel" role="note"><h3>Read this first</h3><p class="note"><b>Everything on this tab is practice, and nobody is asked to bet it.</b> In a re-test on ${NFLB.games} NFL games (${NFLB.years}, each predicted only from earlier games), our model's side beat the point spread ${NFLB.all} of the time overall, and ${NFLB.sp} when it disagreed with the line by 1.5+ points (${NFLB.spn} games). Break-even is 52.4%, and a result this close to it is well within normal luck. On totals it won ${NFLB.tt} at 3+ points (${NFLB.ttn} games), which is not proof of an edge either. The NFL betting line is one of the hardest numbers to beat, so treat every pick here as a second opinion, not a sure thing. For information and entertainment only. Not betting advice. Bet only what you can afford to lose. Must be 21+ where required. If gambling is a problem, call or text 1-800-GAMBLER.</p></div>`;
+}
+function nflWeekRows(d) {
+  const now = Date.now(), end = nflWeekEnd();
+  return ((d && d.model) || []).filter(r => { const t = okd(r.kickoff_utc); return t && t.getTime() > now && t.getTime() < end; })
+    .sort((x, y) => String(x.kickoff_utc).localeCompare(String(y.kickoff_utc)));
+}
+function nflBets(r) {
+  const out = [], num = v => (v == null || v === "" || isNaN(Number(v)) ? 0 : Number(v));
+  if (r.mkt_spread != null && r.spread_gap != null) out.push({ r, type: "spread", pick: r.spread_side === "home" ? `${r.home_name} ${nflSl(-r.mkt_spread)}` : `${r.away_name} ${nflSl(r.mkt_spread)}`,
+    v: r.sp_tier || "No edge", stake: num(r.sp_stake), gap: Math.abs(r.spread_gap), la: `${r.home_name} ${nflSl(-r.mkt_spread)}`, lb: `${r.home_name} ${nflSl(-r.fair_spread)}` });
+  if (r.mkt_total != null && r.total_gap != null) out.push({ r, type: "total", pick: `${r.total_side === "over" ? "Over" : "Under"} ${r.mkt_total}`,
+    v: r.tt_tier || "No edge", stake: num(r.tt_stake), gap: Math.abs(r.total_gap), la: String(r.mkt_total), lb: Number(r.fair_total).toFixed(1) });
+  if (r.ml_side) out.push({ r, type: "moneyline", pick: `${r.ml_side === "home" ? r.home_name : r.away_name} ${r.ml_price > 0 ? "+" : ""}${Math.round(r.ml_price)}`,
+    v: r.ml_tier || "No edge", stake: num(r.ml_stake), gap: 0 });
+  return out;
+}
+function nflPassQ(r) {
+  const q = state.f.q.trim().toLowerCase();
+  return !q || String(r.home_name).toLowerCase().includes(q) || String(r.away_name).toLowerCase().includes(q);
+}
+const nflPassT = (r, type) => (state.f.type === "all" || state.f.type === type) && nflPassQ(r);
+function nflBestPrice(d, b) {
+  const mk = b.type === "spread" ? "spreads" : b.type === "total" ? "totals" : "h2h", side = b.type === "total" ? b.r.total_side : b.type === "spread" ? b.r.spread_side : b.r.ml_side;
+  const m = (d.slate || []).filter(x => x.market === mk && x.side === side && x.home === b.r.home_name && x.away === b.r.away_name && x.price != null).sort((x, y) => (y.edge || 0) - (x.edge || 0))[0];
+  return m ? `<div class="small" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>`
+    : `<div class="small muted" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+}
+
+/* ----- This week ----- */
+function viewNflWeek() {
+  const d = state.nfl, rows = nflWeekRows(d);
+  if (!rows.length) return hero("This week's NFL board", "No NFL picks yet", "", "") + nflNav() + nflWarn() +
+    `<div class="empty">No NFL games are tracked yet. The model fills in each game a few days before kickoff, on Thursday, Saturday, Sunday and Monday runs.</div>`;
+  const bets = rows.flatMap(nflBets), rec = bets.filter(b => isRec(b.v) && b.stake > 0);
+  const top = Math.max(0, ...bets.filter(b => b.type !== "moneyline").map(b => b.gap));
+  const d0 = okd(rows[0].kickoff_utc), d1 = okd(rows[rows.length - 1].kickoff_utc);
+  const title = d0 && d1 ? (dtfMD.format(d0) === dtfMD.format(d1) ? dtfMD.format(d0) : dtfMD.format(d0) + " – " + dtfMD.format(d1)) : "This week";
+  const h = hero("This week's NFL board", title, "A model compares its game predictions with the betting line. It starts from the line and only moves it when something real shows up, so most games honestly say \"no edge\".",
+    cell(rows.length, "games") + cell(rec.length, "practice picks") + cell(top ? fmtNum(top) : "–", "biggest gap (pts)"));
+  const f = state.f;
+  const filters = `<div class="filters" role="group" aria-label="Filters">
+    <div class="seg">${[["all", "All"], ["spread", "Spread"], ["total", "Total"], ["moneyline", "Winner"]].map(([k, n]) => `<button data-f="type" data-v="${k}" aria-pressed="${f.type === k}">${n}</button>`).join("")}</div>
+    <button class="toggle" data-f="rec" aria-pressed="${f.rec}">Practice picks only</button>
+    <input type="search" id="q" placeholder="Search a team" value="${esc(f.q)}" aria-label="Search a team"></div>`;
+  const key = `<details class="keywrap" open><summary class="small muted" style="cursor:pointer;margin-bottom:6px">What the labels mean</summary><div class="key">
+    <div>${pill("Strong")}<span>Practice pick. A total where the model is 3+ points from the line.</span></div>
+    <div>${pill("Lean")}<span>Practice pick, half size. A spread where the model is 1.5+ points from the line.</span></div>
+    <div>${pill("No edge")}<span>Skip. The model is close to the line, so there is nothing to act on.</span></div>
+    <div>${pill("Suspect price")}<span>Skip. A gap this big (6+ points on a spread, 8+ on a total) usually means the model is missing news, such as an injury.</span></div></div>
+    <p class="small muted" style="margin-top:6px">Winner picks are tracked but never staked: in testing they lost money.</p></details>`;
+  return h + nflNav() + nflWarn() + filters + key + `<div id="results" style="display:flex;flex-direction:column;gap:22px">${nflResultsHtml()}</div>`;
+}
+function nflResultsHtml() {
+  const d = state.nfl, f = state.f, rows = nflWeekRows(d);
+  const recs = rows.flatMap(nflBets).filter(b => isRec(b.v) && b.stake > 0 && nflPassT(b.r, b.type)).sort((a, b) => b.gap - a.gap);
+  let h = `<section><h2>Practice picks</h2><p class="note">Only Strong and Lean count. The model was about as accurate as the betting line in testing, so these are a second opinion and are tracked and graded in the open, not recommended bets. Both bet types are priced at the usual -110, which needs a 52.4% win rate to break even. 1u is 1% of a bankroll.</p>`;
+  h += recs.length ? `<div class="cards">` + recs.map(b => {
+    const r = b.r, hit = b.type === "spread" ? `${NFLB.sp} (${NFLB.spn} games)` : `${NFLB.tt} (${NFLB.ttn} games)`;
+    return `<article class="card"><div class="top2"><span class="small muted">${esc(kickT(r.kickoff_utc))}</span>${pill(b.v)}</div>
+      <div class="game">${esc(r.away_name)} at ${esc(r.home_name)} · ${NFLN[b.type]}</div>
+      <div class="big">${esc(b.pick)}</div>
+      <div class="foot small"><span>Model <b>${esc(b.lb)}</b> <span class="muted">vs line ${esc(b.la)}</span></span><span>Gap <b>${fmtNum(b.gap)}</b> pts</span></div>
+      <div class="small muted" style="margin-top:6px">Needs 52.4% to break even. In the re-test, picks at this gap size won ${hit}. That is close to a coin flip.</div>
+      <div class="small muted" style="margin-top:6px">Suggested stake: <b>${b.stake.toFixed(1)}u</b> at -110 (practice only).</div>
+      ${nflBestPrice(d, b)}</article>`; }).join("") + `</div>`
+    : `<div class="empty">${f.type !== "all" || f.q ? "Nothing matches those filters." : "No NFL game clears the Lean bar right now. That is the model saying \"no edge\" everywhere, which is the most common result."}</div>`;
+  h += `</section>`;
+  if (f.type !== "moneyline") h += nflDisagree(d, (r, t) => nflPassT(r, t === "spreads" ? "spread" : "total"), f.rec);
+  h += `<section><h2>All games</h2>`;
+  let body = "", seen = {}, any = false;
+  const types = f.type === "all" ? ["spread", "total", "moneyline"] : [f.type];
+  for (const r of rows) {
+    if (!nflPassQ(r)) continue;
+    const bs = nflBets(r), by = t => bs.find(x => x.type === t);
+    if (f.rec && !types.some(t => by(t) && isRec(by(t).v) && by(t).stake > 0)) continue;
+    const day = dayOf(r.kickoff_utc); if (!seen[day]) { seen[day] = 1; body += `<div class="day"><h3>${esc(day)}</h3></div>`; }
+    any = true;
+    const cellH = t => { const x = by(t); if (!x) return `<div class="bet dim"><span class="k">${BETSHORT[t]}</span><span class="v"><span class="muted">No line</span></span></div>`;
+      const sub = t === "spread" ? `Model ${esc(r.home)} ${nflSl(-r.fair_spread)} vs line ${esc(r.home)} ${nflSl(-r.mkt_spread)} · gap ${x.gap.toFixed(1)}${x.stake > 0 ? ` · ${x.stake.toFixed(1)}u at -110` : ""}`
+        : t === "total" ? `Model ${x.lb} vs line ${x.la} · gap ${x.gap.toFixed(1)}${x.stake > 0 ? ` · ${x.stake.toFixed(1)}u at -110` : ""}`
+        : `Model chance edge ${(r.ml_edge * 100).toFixed(1)}% · tracked only, no stake`;
+      return `<div class="bet ${isRec(x.v) && x.stake > 0 ? "" : "dim"}"><span class="k">${BETSHORT[t]}</span><span class="v"><b>${esc(x.pick)}</b>${pill(x.v)}<span class="sub">${sub}</span></span></div>`; };
+    body += `<div class="game-row"><div class="head"><span class="when">${esc(kickT(r.kickoff_utc))}</span></div><div class="teams">${esc(r.away_name)} at ${esc(r.home_name)}</div>${types.map(cellH).join("")}</div>`;
+  }
+  h += any ? `<div class="games">${body}</div>` : `<div class="empty">No games match those filters.</div>`;
+  return h + `</section>`;
+}
+
+/* ----- Price edges ----- */
+function nflAgrees(d, e) {
+  const r = (d.model || []).find(x => x.home_name === e.home && x.away_name === e.away && okd(x.kickoff_utc) && okd(e.date) && Math.abs(okd(x.kickoff_utc) - okd(e.date)) < 36e5 * 6);
+  if (!r) return "none";
+  const mine = e.market === "spreads" ? r.spread_side : e.market === "totals" ? r.total_side : null;
+  const lean = e.market === "spreads" ? Math.abs(r.spread_gap) >= 1.5 : e.market === "totals" ? Math.abs(r.total_gap || 0) >= 2 : false;
+  if (!mine || !lean) return "none";
+  return mine === e.side ? "agrees" : "opposes";
+}
+function viewNflEdges() {
+  const d = state.nfl, now = Date.now(), end = nflWeekEnd();
+  const rows = ((d && d.edges) || []).filter(e => { const t = okd(e.date); return t && t.getTime() > now && t.getTime() < end; });
+  const groups = {}; rows.forEach(e => { const k = [e.event_id || e.game_id, e.market, e.side].join("|"); (groups[k] = groups[k] || []).push(e); });
+  const list = Object.values(groups).map(g => g.sort((a, b) => b.edge - a.edge)).sort((a, b) => b[0].edge - a[0].edge);
+  const strong = list.filter(g => g[0].tier === "Strong").length, agree = list.filter(g => nflAgrees(d, g[0]) === "agrees").length;
+  const MKN = { h2h: "Winner", spreads: "Point spread", totals: "Total points" };
+  let h = hero("Prices that beat the sharpest book", "NFL price edges", PRICE_NOTE + " Underdogs at +300 or longer are never shown for NFL.", cell(list.length, "edges") + cell(strong, "strong") + cell(agree, "model agrees"));
+  h += nflNav() + nflWarn();
+  h += `<section><h2>Edges right now</h2><p class="note"><b>Model agrees</b>: our NFL model also leans this way, but remember the model itself is only a coin-flip second opinion. <b>Model has no view</b>: a pure price play. <b>Model picks the other side</b>: be careful. Small venues can have thin limits, and prices can be gone by the time you look. These are practice edges, tracked in the Record section.</p>`;
+  h += list.length ? `<div class="cards">` + list.map(g => {
+    const t = g[0], ag = nflAgrees(d, t);
+    const tag = ag === "agrees" ? `<span class="small pos">★ Model agrees</span>` : ag === "opposes" ? `<span class="small neg">⚠ Model picks the other side</span>` : `<span class="small muted">Model has no view</span>`;
+    return `<article class="card"><div class="top2"><span class="small muted">${esc(kick(t.date))}</span>${pill(t.tier)}</div>
+      <div class="game">${esc(t.away)} at ${esc(t.home)} · ${MKN[t.market] || esc(t.market)}</div>
+      <div class="big">${esc(t.pick)}</div>
+      <div class="small muted">Pinnacle's fair chance: <b>${pct(t.fair_p)}</b> ${tag}</div>
+      ${g.map(e => `<div class="foot small"><span>${esc(e.venue)} <b>${e.price > 0 ? "+" : ""}${Math.round(e.price)}</b></span><span class="pos">${spct(e.edge)} edge</span></div>`).join("")}
+      <div class="small muted">Suggested stake: <b>${Number(t.stake_u).toFixed(1)}u</b> (1u = 1% of your bankroll. A quarter of the Kelly size, max 2u).</div></article>`; }).join("") + `</div>`
+    : `<div class="empty">No exchange price beats Pinnacle's fair price by 2% or more right now. That is normal. Edges come and go, and exchanges post many NFL lines late in the week.</div>`;
+  return h + `</section>` + nflClvSection(d);
+}
+function nflClvSection(d) {
+  const clv = (d && d.clv) || [], n = clv.length, T = x => x === true || x === "True";
+  const beat = n ? clv.filter(r => T(r.beat)).length / n : NaN, avg = n ? clv.reduce((s, r) => s + (r.clv || 0), 0) / n : NaN;
+  const MK = { h2h: "Winner", spreads: "Spread", totals: "Total" }, by = {}; clv.forEach(r => { (by[r.market] = by[r.market] || []).push(r); });
+  let h = `<section><h3>Sharpness: did we beat the closing price?</h3><p class="note">The price we saw first versus Pinnacle's last price before kickoff. Beating the close more often than not is the best early sign a bet was a real edge. It shows up in weeks, not seasons. Needs at least 30 edges checked before it means much.</p>`;
+  if (!n) return h + `<div class="empty">Appears after games with a logged edge and a saved closing price have kicked off.</div></section>`;
+  h += `<div class="tiles"><div class="tile"><b>${n}</b><span>edges checked${n < 30 ? " (too few yet)" : ""}</span></div><div class="tile"><b>${pct(beat, 0)}</b><span>beat the close</span></div><div class="tile"><b class="${avg > 0 ? "pos" : "neg"}">${spct(avg)}</b><span>avg value vs the close</span></div></div>
+    <div class="box"><table class="stack"><thead><tr><th>Bet type</th><th class="n">Edges</th><th class="n">Beat the close</th><th class="n">Avg value</th></tr></thead><tbody>` + Object.keys(by).map(k => { const r = by[k], b = r.filter(x => T(x.beat)).length / r.length, a = r.reduce((s, x) => s + (x.clv || 0), 0) / r.length;
+      return `<tr><td class="full">${esc(MK[k] || k)}</td><td class="n" data-label="Edges">${r.length}</td><td class="n" data-label="Beat the close">${pct(b, 0)}</td><td class="n ${a > 0 ? "pos" : "neg"}" data-label="Avg value">${spct(a)}</td></tr>`; }).join("") + `</tbody></table></div></section>`;
+  return h;
+}
+
+/* ----- Record ----- */
+function nflTracker(d) {
+  const log = (d.model || []), b = d.board;
+  const done = log.filter(r => ["win", "loss", "push"].includes(r.spread_result)).sort((x, y) => String(y.kickoff_utc).localeCompare(String(x.kickoff_utc)));
+  const pk = k => { const x = b && b.picks && b.picks[k]; return x && x.n ? `${x.units > 0 ? "+" : ""}${x.units.toFixed(2)}u (${x.win}-${x.loss})` : "–"; };
+  const rec = (k, lab) => { const x = b && b[k] && b[k][lab]; return x ? `${x.win}-${x.loss}${x.pct != null ? " (" + Math.round(x.pct * 100) + "%)" : ""}` : "–"; };
+  const sl = v => v === 0 ? "PK" : (v > 0 ? "+" : "") + String(Math.round(v * 10) / 10);
+  const spPick = r => r.spread_side === "home" ? `${r.home_name} ${sl(-r.mkt_spread)}` : `${r.away_name} ${sl(r.mkt_spread)}`;
+  let h = `<section><h2>Model record <span class="small muted">(practice)</span></h2><p class="note">Every tracked game, graded after the final score against the line we saved before kickoff. The model's side wins about half the time, as expected for a model that starts from the line. Break-even at -110 is 52.4%. Gaps of 2+ points are the ones to watch.</p>
+    <div class="tiles">` + [[done.length, "games graded"], [rec("spread", "all"), "spread record"], [rec("spread", "gap 2+"), "spread, gap 2+"], [rec("total", "all"), "totals record"], [rec("total", "gap 2+"), "totals, gap 2+"], [pk("spread"), "spread picks, units"], [pk("total"), "total picks, units"]]
+      .map(([v, l]) => `<div class="tile"><b>${esc(String(v))}</b><span>${l}</span></div>`).join("") + `</div>`;
+  if (done.length) h += `<h3 style="margin-top:18px">Recent graded games</h3><div class="box"><table class="stack"><thead><tr><th>Game</th><th class="n">Final</th><th>Model's spread side</th><th>Result</th><th>Model's total side</th><th>Result</th></tr></thead><tbody>` +
+    done.slice(0, 25).map(r => `<tr><td class="full">${esc(r.away_name)} at ${esc(r.home_name)}</td><td class="n" data-label="Final">${r.away_score}-${r.home_score}</td><td data-label="Spread side">${esc(spPick(r))}</td><td data-label="Result">${pill(r.spread_result === "win" ? "W" : r.spread_result === "loss" ? "L" : "P")}</td><td data-label="Total side">${r.mkt_total == null ? "–" : (r.total_side === "over" ? "Over " : "Under ") + r.mkt_total}</td><td data-label="Result">${r.total_result ? pill(r.total_result === "win" ? "W" : r.total_result === "loss" ? "L" : "P") : "–"}</td></tr>`).join("") + `</tbody></table></div>`;
+  else h += `<div class="empty">Nothing graded yet. Games show up here after they finish.</div>`;
+  return h + `</section>`;
+}
+function viewNflRecord() {
+  const d = state.nfl, e = d && d.board && d.board.edges;
+  let h = hero("Results", "NFL record", `Everything here is practice: nobody is asked to bet it. Picks are tracked at the suggested stake (1u = 1% of a bankroll), and results are graded against the numbers we saved <b>before</b> kickoff. A few dozen picks is mostly luck.`, e && e.n ? cell(`${e.win}-${e.loss}${e.push ? "-" + e.push : ""}`, "price edges (W-L)") + cell((e.units > 0 ? "+" : "") + Number(e.units).toFixed(2) + "u", "units on edges") : "");
+  h += nflNav() + nflWarn() + nflTracker(d) + nflRecord(d) + nflRecordTables(d) + nflClvSection(d);
+  return h;
+}
+
+/* ----- How it works ----- */
+function viewNflHow() {
+  const st = (t, p) => `<div class="step"><h3>${t}</h3><p>${p}</p></div>`;
+  return hero("The method", "How the NFL tab works", "", "") + nflNav() + nflWarn() +
+    `<section><h2>Four steps</h2><div class="steps">` +
+    st("1. Start from the line", "The betting line already holds most of what is known about a game, so the model begins there instead of building its own number from scratch.") +
+    st("2. Nudge", "It looks at each team's recent passing and rushing efficiency, the starting quarterback, injuries at key positions, rest days, and the weather or dome. If something real shows up, it moves the line a little. That moved number is the model's own fair spread and fair total.") +
+    st("3. Compare", "The gap is how many points the model is away from the line. Because it starts from the line, gaps are small: 1.5+ points on a spread or 3+ on a total is already a real disagreement.") +
+    st("4. Label", "<b>Lean</b> = spread gap of 1.5+ points (half-size practice pick). <b>Strong</b> = total gap of 3+ points (full-size practice pick). <b>No edge</b> = smaller. <b>Suspect price</b> = 6+ points on a spread or 8+ on a total, which usually means the model is missing news. Winner picks are tracked but never staked, because they lost money in testing.") +
+    `</div></section><section><h2>Price edges</h2><div class="steps">` +
+    st("What a price edge is", "Pinnacle is the sharpest book we can see. After removing its fee, its number is the best estimate of the true chance. If an exchange (Kalshi, Novig, ProphetX, Polymarket) offers the <b>same line</b> at a better price, that is a positive-value bet with no model involved. Lines that differ are skipped.") +
+    st("How edges are labeled", "The edge is the expected return per $1 after an assumed 1% exchange fee (Kalshi's own, higher fee formula is used for Kalshi). <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden as a stale price. For NFL, underdogs at <b>+300 or longer</b> are never shown, because big underdog prices are where fake edges hide.") +
+    st("Beating the closing price", "The Sharpness table compares the Pinnacle price we first saw with its last price before kickoff. Beating it more often than not is the standard early sign a bet was a real edge. It needs about 30 edges before it means much.") +
+    st("When it runs", "The NFL runs Thursday 3:30 PM and 7:30 PM, Saturday 12:30 PM, Sunday 8:30 AM and 12:30 PM, Monday 7:30 PM, and a results update Tuesday 5:30 PM, all Eastern. A closing price is the last one seen before kickoff, not a true close.") +
+    `</div></section><section><h2>What the re-test found</h2><p class="note">${NFLB.games} games from ${NFLB.years}, each predicted using only earlier games, with the model re-trained every week.</p>
+    <div class="facts">
+      <div class="fact"><b>${NFLB.all} / ${NFLB.sp}</b><span class="small muted">how often the model's spread side won: on every game, and when it was 1.5+ points from the line (${NFLB.spn} games). Break-even is 52.4%.</span></div>
+      <div class="fact"><b>${NFLB.tt}</b><span class="small muted">how often its totals side won when it was 3+ points from the line (${NFLB.ttn} games). A small sample.</span></div>
+      <div class="fact"><b>10.03 vs 10.05</b><span class="small muted">average miss in points on the spread, model vs betting line. About the same.</span></div></div>
+    <p class="note">We also tested extra signals (turnover and sack luck, first-down and penalty rates, moneyline-versus-spread clues, schedule flags, steadier and averaged versions). None beat the current model by more than normal luck, so none were added.</p></section>
+    <section><h2>How to read the picks</h2><p class="note"><b>Practice picks</b> are the model's side when it is far enough from the line. <b>Break-even</b> is the win rate needed to make money at -110: 52.4%. A pick that wins 54% in a small sample is not proof of anything, which is why every pick is graded in the open on the Record section. If the model's bigger gaps win <b>less</b> than its smaller ones, it is usually missing news and the line is right. Lines move, injuries land late, and we grade against the line saved before kickoff, so you may see a better or worse number by the time you look. Never bet money you cannot afford to lose.</p></section>`;
+}
+function viewNflMain() {
+  const sub = state.nflSub || "week";
+  if (!state.nfl) return hero("NFL", "NFL", "Loading…", "") + nflWarn();
+  return sub === "edges" ? viewNflEdges() : sub === "record" ? viewNflRecord() : sub === "how" ? viewNflHow() : viewNflWeek();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-nsub]"); if (!b) return;
+  state.nflSub = b.dataset.nsub; render(); window.scrollTo(0, 0);
+});
+
 /* ---------- shell ---------- */
 function render() {
-  const tabs = [["week", "This week"], ["edges", "Price edges"], ["nfl", "NFL"], ["record", "Record"], ["how", "How it works"]].concat(state.local ? [["nfltest", "NFL test"], ["run", "Run"]] : []);
+  const tabs = [["week", "This week"], ["edges", "Price edges"], ["nfl", "NFL"], ["record", "Record"], ["how", "How it works"]].concat(state.local ? [["run", "Run"]] : []);
   $("#tabs").innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${n}</button>`).join("");
   $("#bottom").innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${icon(k)}<span>${k === "how" ? "How" : n}</span></button>`).join("");
-  const body = state.tab === "nfltest" && state.local ? viewNfl() : state.tab === "nfl" ? viewNflSoon() : state.tab === "run" ? viewRun() : state.tab === "edges" ? viewEdges() : state.tab === "record" ? viewRecord() : state.tab === "how" ? viewHow() : viewWeek();
+  const body = state.tab === "nfltest" && state.local ? viewNfl() : state.tab === "nfl" ? viewNflMain() : state.tab === "run" ? viewRun() : state.tab === "edges" ? viewEdges() : state.tab === "record" ? viewRecord() : state.tab === "how" ? viewHow() : viewWeek();
   $("#view").innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${body}</div>`;
   syncThemeBtn();
   const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;
 }
-function renderResults() { const r = $("#results"); if (r) r.innerHTML = resultsHtml(); }
-function setTab(t) { state.tab = t; if (t === "nfltest") loadNfl(); try { history.replaceState(null, "", "#" + t); } catch (e) {} render(); window.scrollTo(0, 0); }
+function renderResults() { const r = $("#results"); if (r) r.innerHTML = state.tab === "nfl" ? nflResultsHtml() : resultsHtml(); }
+function setTab(t) { state.tab = t; if (t === "nfltest") loadNfl(); else if (t === "nfl") loadNflAny(); try { history.replaceState(null, "", "#" + t); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-tab]"); if (t) return setTab(t.dataset.tab);
@@ -945,7 +1225,7 @@ function parseCSV(txt) {
 
 (async function init() {
   const h = location.hash.replace("#", "");
-  if (["week", "edges", "record", "how", "run", "nfl", "nfltest"].includes(h)) state.tab = h;
+  if (["week", "edges", "record", "how", "run", "nfl"].includes(h)) state.tab = h;
   try {
     const r = await fetch("/api/status");
     if (r.ok) { const s = await r.json(); if (s && s.local) { state.local = true; state.status = s; state.hasKey = s.has_key; await loadLocal(); } }
@@ -967,5 +1247,6 @@ function parseCSV(txt) {
   } else if (state.status.running) poll();
   render();
   if (state.local && state.tab === "nfltest") loadNfl();
+  else if (state.tab === "nfl") loadNflAny();
 })();
 </script>
