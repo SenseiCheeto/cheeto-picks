@@ -262,6 +262,24 @@ input[type=search]:focus, input[type=text]:focus, input[type=password]:focus { o
   .bottom button:active { transform: scale(.94); }
   .bottom button[aria-selected="true"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
 }
+.stale-note{margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid #d9a21b;background:rgba(217,162,27,.14);color:inherit;font-size:13px;line-height:1.45;max-width:640px}
+.season-note{margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(120,160,255,.55);background:rgba(90,130,255,.12);color:inherit;font-size:13px;line-height:1.45;max-width:640px}
+.guide-link{cursor:pointer;font:inherit;border:1px solid currentColor;background:transparent;color:inherit}
+
+/* ---- polish: loading placeholders, fade between tabs, share button, install tip, toast ---- */
+.skel { background: linear-gradient(90deg, var(--flat-bg) 0%, var(--soft) 50%, var(--flat-bg) 100%); background-size: 200% 100%; animation: skel 1.3s ease-in-out infinite; border-radius: 12px; border: 1px solid var(--line); }
+.skhero { height: 190px; } .skcard { height: 130px; }
+@keyframes skel { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.viewwrap.fade { animation: fadein .22s ease-out; }
+.sharebtn { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; margin-right: 2px; padding: 0; width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; flex: none; }
+.sharebtn:hover, .sharebtn:focus-visible { color: var(--accent); border-color: var(--accent); }
+.installtip { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--soft); color: var(--ink); font-size: 14px; }
+.installtip .tipx { background: none; border: 0; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; padding: 0 4px; min-width: 32px; min-height: 32px; }
+.installtip .tipbtn { margin-left: 6px; padding: 5px 14px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font: 700 13px var(--body); cursor: pointer; }
+#toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60; max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .viewwrap.fade { animation: none; } .skel { animation: none; } #toast { transition: none; } }
 </style>
 
 <div class="shell">
@@ -272,7 +290,7 @@ input[type=search]:focus, input[type=text]:focus, input[type=password]:focus { o
     </div>
     <div class="right"><nav class="tabs" role="tablist" id="tabs" aria-label="Sections"></nav><button class="themebtn" id="themebtn" aria-label="Switch light or dark">Dark</button></div>
   </header>
-  <main id="view"></main>
+  <main id="view"><div class="viewwrap" aria-busy="true" aria-label="Loading"><div class="skel skhero"></div><div class="skel skcard"></div><div class="skel skcard"></div><div class="skel skcard"></div></div></main>
   <footer>
     <p class="small muted"><b>For information and entertainment only. This is not betting advice.</b> In backtests the model was about as accurate as the betting market, not better, and past results do not predict future ones. Bet only what you can afford to lose. Must be 21+ where required. If gambling is a problem, call or text 1-800-GAMBLER.</p>
     <p class="small muted">Cheeto Picks · Data: CollegeFootballData.com. Kickoff times are Eastern.</p>
@@ -379,6 +397,51 @@ function passes(game, type) {
 
 /* ---------- page heads ---------- */
 function updatedText() { return state.updated ? new Date(state.updated).toLocaleString("en-US", { timeZone: ET, weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET" : null; }
+/* season-over switch: when a season ends the page says so (with the final record) instead of looking empty or stale */
+function offseasonNote() {
+  const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(), nfl = state.tab === "nfl";
+  if (nfl ? (md >= 216 && md <= 831) : (md >= 126 && md <= 814)) {
+    let rec = "";
+    if (nfl) { const x = state.nfl && state.nfl.board && state.nfl.board.spread && state.nfl.board.spread.all; if (x && (x.win || x.loss)) rec = ` Final model spread record: ${x.win}-${x.loss}${x.pct != null ? " (" + Math.round(x.pct * 100) + "%)" : ""}.`; }
+    else { const w = state.graded.filter(r => r.result === "W").length, l = state.graded.filter(r => r.result === "L").length; if (w + l) rec = ` Final record on graded picks: ${w}-${l}.`; }
+    return nfl ? `The NFL season is over. Picks return when the next season's lines open in early September.${rec}`
+      : `The college football season is over. Picks return in mid-August, when the next season's lines open.${rec}`;
+  }
+  return null;
+}
+function guideLink() {
+  if (state.tab === "how" || (state.tab === "nfl" && state.nflSub === "how")) return "";
+  return `<button class="chip guide-link" ${state.tab === "nfl" ? 'data-nsub="how"' : 'data-tab="how"'}>New here? Start with the guide</button>`;
+}
+function guideHtml(nfl) {
+  const t = (h, p) => `<div class="step"><h3>${h}</h3><p>${p}</p></div>`;
+  return `<section><h2>New here? Start with this</h2><p class="note">Plain-English meanings for the words on this site. Nothing here is betting advice.</p><div class="steps">` +
+    t("Spread", "A head start the betting line gives the underdog. A team at -7 must win by more than 7 to \"cover\"; a team at +7 can lose by 6 or less and still cover.") +
+    t("Over / Under (the total)", "The line for both teams' combined points. You pick whether the real total ends higher (Over) or lower (Under).") +
+    t("Lean and Strong", nfl ? "The model's pick size. <b>Lean</b> (spread gap 1.5 points or more) is a small play at 0.5 units. <b>Strong</b> (a totals gap of 3 points or more) is 1 unit. Winner picks are tracked but get no stake." : "How big a price edge looks. <b>Strong</b> is an adjusted return of 5% or more and <b>Lean</b> is 3% to 5%. Under 3% is <b>No edge</b>.") +
+    t("Units (u)", "A way to size bets without using dollars. 1u is 1% of your bankroll. A 0.5u pick risks half a percent. Wins and losses are counted in units so they mean the same for every bankroll.") +
+    t("Price edge", "When a sportsbook or exchange offers a better price than the sharpest book (Pinnacle) says the bet is worth. It is a second opinion on price, not a prediction that the bet will win.") +
+    t("Closing line value (CLV)", "Compares the price we first saw with the final price before kickoff. If the price moved our way, we got a better deal than the market ended up with. Doing that often over many games is a good sign, even when single bets lose.") +
+    t("Break-even is 52.4%", "At standard -110 prices you must win about 52.4% of spread and total bets just to break even. A record near 50% is a coin flip after fees. Hot or cold streaks in a few weeks mean very little.") +
+    t("Long shot", nfl ? "A big underdog on the moneyline (+300 or longer). Those are mostly noise, so the price pings skip them." : "A +400 or longer underdog. Those results are mostly luck, so they are flagged.") +
+    t("Practice mode", nfl ? "The NFL tab is a trial. We track the picks and show the real record so you can judge them. Nobody is asked to bet them." : "Picks are shown with their record so you can see how they do. They are a second opinion.") +
+    t("If you bet", "Only use money you can afford to lose, check the price at your own book before betting, and be 21+ where required. Problem gambling? Call or text 1-800-GAMBLER.") +
+    `</div></section>`;
+}
+/* stale-data warning: the public page shows an amber note when the last run is older than it should be (in season only) */
+function staleNote() {
+  if (state.local) return null;
+  const nfl = state.tab === "nfl", iso = nfl ? (state.nfl && state.nfl.updated) : state.updated;
+  const now = new Date(), m = now.getMonth() + 1;
+  const inSeason = !offseasonNote() && (nfl ? (m >= 9 || m <= 2) : (m >= 8 || m === 1));
+  if (!inSeason) return null;
+  if (!iso) return null;
+  const hrs = (Date.now() - new Date(iso).getTime()) / 36e5, limit = nfl ? 120 : 60;
+  if (!(hrs > limit)) return null;
+  const d = Math.floor(hrs / 24);
+  return `Heads up: this ${nfl ? "NFL" : "college"} data was last refreshed ${d} days ago (${updatedFrom(iso)}). The timers may have missed a run, so prices and picks shown here could be out of date. Check the sportsbook before betting anything.`;
+}
+function updatedFrom(iso) { return new Date(iso).toLocaleString("en-US", { timeZone: ET, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET"; }
 function chipsHtml() {
   const n = state.graded.filter(r => r.result !== "pending").length, a = state.status && state.status.auto;
   const list = [!state.local && updatedText() && "Updated " + updatedText(),
@@ -386,7 +449,10 @@ function chipsHtml() {
     state.local && !state.cloud && "Running on your Mac",
     a && state.local && !state.cloud && (a.mode === "record" ? "Record " : "Picks ") + (a.ok ? "auto-updated " : "auto-update failed ") + new Date(a.time).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }),
     n && n + " graded picks"].filter(Boolean);
-  return list.length ? `<div class="chips">${list.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "";
+  const sn = staleNote(), stale = sn ? `<div class="stale-note" role="status">${esc(sn)}</div>` : "";
+  const so = offseasonNote(), over = so ? `<div class="season-note" role="status">${esc(so)}</div>` : "";
+  if (guideLink()) list.push("__guide__");
+  return over + (list.length ? `<div class="chips">${list.map(t => t === "__guide__" ? guideLink() : `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") + stale;
 }
 function hero(eyebrow, title, lede, board) {
   return `<div class="hero"><div class="left"><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}${chipsHtml()}</div>${board ? `<div class="board">${board}</div>` : ""}</div>`;
@@ -589,7 +655,7 @@ function viewRecord() {
     { name: "Long shots +400 or more", rows: ml.filter(r => r.line_or_odds >= 400) }]);
   const recent = [...G].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 60);
   h += `<section><h3>Recent picks</h3><div class="box"><table class="stack"><thead><tr><th>Pick</th><th>Kickoff</th><th>Result</th><th>Final score</th><th class="n">Units</th></tr></thead><tbody>` +
-    recent.map(r => `<tr><td class="full">${esc(r.pick)} <span class="muted" style="font-weight:400">· ${BET[r.market] || esc(r.market)}</span></td><td data-label="Kickoff">${esc(kick(r.date))}</td><td data-label="Result">${pill(r.result)}</td><td class="full" style="font-weight:400">${esc(r.final || "not played yet")}</td><td class="n" data-label="Units">${r.units == null ? "" : units(r.units)}</td></tr>`).join("") +
+    recent.map(r => `<tr><td class="full">${esc(r.pick)} <span class="muted" style="font-weight:400">· ${BET[r.market] || esc(r.market)}</span></td><td data-label="Kickoff">${esc(kick(r.date))}</td><td data-label="Result">${pill(r.result)}</td><td class="full" style="font-weight:400">${esc(r.final || "not played yet")}</td><td class="n" data-label="Units">${r.units == null ? "–" : units(r.units)}</td></tr>`).join("") +
     `</tbody></table></div></section>`;
   return h + loadPanel();
 }
@@ -620,7 +686,7 @@ function loadPanel() {
 
 /* ---------- How it works ---------- */
 function viewHow() {
-  return hero("The method", "How it works", "", "") + `<section><h2>Price edges and the closing price</h2>
+  return hero("The method", "How it works", "", "") + guideHtml(false) + `<section><h2>Price edges and the closing price</h2>
     <div class="steps">
     <div class="step"><h3>What a price edge is</h3><p>Pinnacle is the sharpest book we can see. After removing its fee (the "no-vig" price, using a method that puts more of the fee on long shots), its number is the best estimate of the true chance. If an exchange (Kalshi, Novig, ProphetX, Polymarket) offers the <b>same line</b> at a better price, that is a positive-value bet with no model involved. Lines that differ are skipped, because the fair chance changes with the number.</p></div>
     <div class="step"><h3>How edges are labeled</h3><p>The edge is the expected return per $1 at that price, after an assumed 1% exchange fee (Kalshi charges more, about 3% to 5% of what you stake, so its own formula is used). <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden, because it is almost always a stale or mismatched price. Prices of +400 or longer are never shown, because big underdog prices are where fake edges hide. "Model agrees" means our model backs the same side. "Model has no view" means it is a pure price play. "Model picks the other side" is a warning: look closer before betting.</p></div>
@@ -1081,7 +1147,7 @@ function viewNflRecord() {
 /* ----- How it works ----- */
 function viewNflHow() {
   const st = (t, p) => `<div class="step"><h3>${t}</h3><p>${p}</p></div>`;
-  return hero("The method", "How the NFL tab works", "", "") + nflNav() + nflWarn() +
+  return hero("The method", "How the NFL tab works", "", "") + nflNav() + nflWarn() + guideHtml(true) +
     `<section><h2>Four steps</h2><div class="steps">` +
     st("1. Start from the line", "The betting line already holds most of what is known about a game, so the model begins there instead of building its own number from scratch.") +
     st("2. Nudge", "It looks at each team's recent passing and rushing efficiency, the starting quarterback, injuries at key positions, rest days, and the weather or dome. If something real shows up, it moves the line a little. That moved number is the model's own fair spread and fair total.") +
@@ -1102,12 +1168,12 @@ function viewNflHow() {
 }
 function viewNflMain() {
   const sub = state.nflSub || "week";
-  if (!state.nfl) return hero("NFL", "NFL", "Loading…", "") + nflWarn();
+  if (!state.nfl) return hero("NFL", "NFL", "Loading…", "") + nflWarn() + `<div class="skel skcard"></div><div class="skel skcard"></div>`;
   return sub === "edges" ? viewNflEdges() : sub === "record" ? viewNflRecord() : sub === "how" ? viewNflHow() : viewNflWeek();
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-nsub]"); if (!b) return;
-  state.nflSub = b.dataset.nsub; render(); window.scrollTo(0, 0);
+  state.nflSub = b.dataset.nsub; state.fade = true; render(); window.scrollTo(0, 0);
 });
 
 /* ---------- shell ---------- */
@@ -1116,14 +1182,55 @@ function render() {
   $("#tabs").innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${n}</button>`).join("");
   $("#bottom").innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${icon(k)}<span>${k === "how" ? "How" : n}</span></button>`).join("");
   const body = state.tab === "nfltest" && state.local ? viewNfl() : state.tab === "nfl" ? viewNflMain() : state.tab === "run" ? viewRun() : state.tab === "edges" ? viewEdges() : state.tab === "record" ? viewRecord() : state.tab === "how" ? viewHow() : viewWeek();
-  $("#view").innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${body}</div>`;
+  $("#view").innerHTML = `<div class="viewwrap${state.fade ? " fade" : ""}" style="display:flex;flex-direction:column;gap:22px">${installTip()}${body}</div>`;
+  state.fade = false;
+  decorateCards();
   syncThemeBtn();
   const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;
 }
-function renderResults() { const r = $("#results"); if (r) r.innerHTML = state.tab === "nfl" ? nflResultsHtml() : resultsHtml(); }
-function setTab(t) { state.tab = t; if (t === "nfltest") loadNfl(); else if (t === "nfl") loadNflAny(); try { history.replaceState(null, "", "#" + t); } catch (e) {} render(); window.scrollTo(0, 0); }
+function renderResults() { const r = $("#results"); if (r) r.innerHTML = state.tab === "nfl" ? nflResultsHtml() : resultsHtml(); decorateCards(); }
+
+/* ---------- phone install tip (public site only) ---------- */
+function isStandalone() { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; } }
+function installTip() {
+  if (state.local || isStandalone() || !matchMedia("(max-width: 760px)").matches) return "";
+  if (store.get("cfb.installTip") === "no") return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const how = state.installPrompt ? `<button class="tipbtn" data-install="1">Install</button>`
+    : ios ? `Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.` : `Open your browser menu, then choose <b>Install app</b> or <b>Add to Home Screen</b>.`;
+  return `<div class="installtip" role="note"><div><b>Put Cheeto Picks on your home screen.</b><br><span class="small">It opens full screen like an app. ${how}</span></div><button class="tipx" data-dismiss-install="1" aria-label="Dismiss">&times;</button></div>`;
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); state.installPrompt = e; if (!$("#results")) render(); });
+
+/* ---------- share a pick: adds a Share button to every pick card ---------- */
+function decorateCards() {
+  document.querySelectorAll("#view article.card").forEach(c => {
+    const top = c.querySelector(".top2"), big = c.querySelector(".big");
+    if (!top || !big || top.querySelector(".sharebtn")) return;
+    const b = document.createElement("button"); b.className = "sharebtn"; b.type = "button"; b.setAttribute("aria-label", "Share this pick"); b.dataset.share = "1";
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; b.title = "Share this pick";
+    const pl = top.querySelector(".pill"); (pl ? pl.parentNode : top).insertBefore(b, pl ? pl : null);
+  });
+}
+function toast(msg) {
+  let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+async function sharePick(card) {
+  const q = sel => { const e = card.querySelector(sel); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""; };
+  const tier = q(".pill"), game = q(".game"), pick = q(".big"), when = q(".top2 .muted");
+  const text = `${pick}${tier ? " (" + tier + ")" : ""}\n${game}${when ? " · " + when : ""}\nvia Cheeto Picks. A second opinion, not betting advice. 21+.`;
+  const url = location.origin && location.origin !== "null" ? location.origin + location.pathname : "";
+  try { if (navigator.share) { await navigator.share({ title: "Cheeto Picks", text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text + (url ? "\n" + url : "")); toast("Copied. Paste it anywhere."); }
+  catch (e) { toast("Couldn't copy. Press and hold the text to copy."); }
+}
+function setTab(t) { state.tab = t; state.fade = true; if (t === "nfltest") loadNfl(); else if (t === "nfl") loadNflAny(); try { history.replaceState(null, "", "#" + t); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 document.addEventListener("click", async e => {
+  const sh = e.target.closest("[data-share]"); if (sh) return sharePick(sh.closest("article.card"));
+  if (e.target.closest("[data-dismiss-install]")) { store.set("cfb.installTip", "no"); return render(); }
+  if (e.target.closest("[data-install]") && state.installPrompt) { try { state.installPrompt.prompt(); await state.installPrompt.userChoice; } catch (x) {} state.installPrompt = null; store.set("cfb.installTip", "no"); return render(); }
   const t = e.target.closest("[data-tab]"); if (t) return setTab(t.dataset.tab);
   if (e.target.id === "themebtn") { const n = curTheme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n; store.set("cfb.theme", n); syncThemeBtn(); return; }
   const fb = e.target.closest("[data-f]");
