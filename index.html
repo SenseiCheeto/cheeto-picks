@@ -280,6 +280,14 @@ input[type=search]:focus, input[type=text]:focus, input[type=password]:focus { o
 #toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60; max-width: 90vw; text-align: center; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .viewwrap.fade { animation: none; } .skel { animation: none; } #toast { transition: none; } }
+.imgmodal { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+.imgbox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; max-width: 420px; width: 100%; max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.imgbox img { width: 100%; height: auto; border-radius: 10px; display: block; }
+.imgbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tipbtn.alt { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+a.tipbtn { text-decoration: none; display: inline-flex; align-items: center; margin-left: 0; padding: 8px 16px; }
+.imgbtns .tipbtn { margin-left: 0; padding: 8px 16px; min-height: 40px; font: 700 14px var(--body); border-radius: 999px; cursor: pointer; }
+.imgbtns a.tipbtn { background: var(--accent); color: var(--accent-ink); border: 0; }
 </style>
 
 <div class="shell">
@@ -1216,19 +1224,76 @@ function toast(msg) {
   let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
 }
+function wrapLines(ctx, text, maxW, maxLines) {
+  const words = String(text).split(" "), lines = []; let cur = "";
+  for (const w of words) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, "") + "…"; }
+  return lines;
+}
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+/* draws one pick as a 1080x1350 picture (dark card, always the same look so it reads well anywhere) */
+async function pickImage(info) {
+  try { await document.fonts.ready; } catch (e) {}
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  const DISPLAY = '"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif', BODY = '"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif';
+  const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1E1A17"); bg.addColorStop(1, "#121010"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(W * .85, 0, 20, W * .85, 0, 700); glow.addColorStop(0, "rgba(255,138,61,.28)"); glow.addColorStop(1, "rgba(255,138,61,0)"); x.fillStyle = glow; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#FF8A3D"; x.fillRect(0, 0, W, 14);
+  x.textBaseline = "alphabetic"; x.textAlign = "left";
+  x.fillStyle = "#F7F2EC"; x.font = `700 54px ${DISPLAY}`; x.fillText("CHEETO", 80, 120);
+  const cw = x.measureText("CHEETO ").width; x.fillStyle = "#FF8A3D"; x.fillText("PICKS", 80 + cw, 120);
+  let y = 230;
+  if (info.tier) {
+    x.font = `700 40px ${DISPLAY}`; const t = info.tier.toUpperCase(), tw = x.measureText(t).width + 56;
+    rrect(x, 80, y - 52, tw, 74, 37); x.fillStyle = info.pillBg || "#1F4A34"; x.fill(); x.fillStyle = info.pillFg || "#A9E6C4"; x.fillText(t, 108, y); y += 70;
+  }
+  x.fillStyle = "#FFFFFF"; let size = 150; x.font = `700 ${size}px ${DISPLAY}`;
+  while (x.measureText(info.pick).width > W - 160 && size > 70) { size -= 6; x.font = `700 ${size}px ${DISPLAY}`; }
+  let lines = wrapLines(x, info.pick, W - 160, 2);
+  y += size * .95; lines.forEach(l => { x.fillText(l, 80, y); y += size * 1.02; }); y += 10;
+  x.fillStyle = "#C9BFB4"; x.font = `500 46px ${BODY}`;
+  wrapLines(x, info.game, W - 160, 3).forEach(l => { x.fillText(l, 80, y); y += 62; });
+  if (info.when) { x.fillStyle = "#A69D93"; x.font = `500 40px ${BODY}`; x.fillText(info.when, 80, y + 6); y += 70; }
+  y += 20; x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 2; x.beginPath(); x.moveTo(80, y); x.lineTo(W - 80, y); x.stroke(); y += 70;
+  x.fillStyle = "#EFEAE4"; x.font = `600 44px ${BODY}`;
+  (info.facts || []).slice(0, 3).forEach(l => { wrapLines(x, l, W - 160, 2).forEach(m => { x.fillText(m, 80, y); y += 62; }); y += 8; });
+  x.fillStyle = "#A69D93"; x.font = `500 30px ${BODY}`;
+  wrapLines(x, "A second opinion, not betting advice. Past results don't predict future ones. 21+. Problem gambling? 1-800-GAMBLER.", W - 160, 3).forEach((l, i) => x.fillText(l, 80, H - 200 + i * 42));
+  x.fillStyle = "#FF8A3D"; x.font = `700 34px ${DISPLAY}`; x.fillText(info.site || "Cheeto Picks", 80, H - 50);
+  return new Promise(r => c.toBlob(r, "image/png"));
+}
+function showImageModal(blob, text, name) {
+  const url = URL.createObjectURL(blob);
+  const m = document.createElement("div"); m.className = "imgmodal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Pick picture");
+  m.innerHTML = `<div class="imgbox"><img alt="Picture of the pick" src="${url}"><p class="small muted">Press and hold the picture to save it, or use the buttons.</p>
+    <div class="imgbtns"><a class="tipbtn" href="${url}" download="${esc(name)}">Save picture</a><button class="tipbtn alt" data-copytext="1">Copy text</button><button class="tipbtn alt" data-closeimg="1">Close</button></div></div>`;
+  m.dataset.text = text; document.body.appendChild(m);
+}
 async function sharePick(card) {
   const q = sel => { const e = card.querySelector(sel); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""; };
   const tier = q(".pill"), game = q(".game"), pick = q(".big"), when = q(".top2 .muted");
-  const text = `${pick}${tier ? " (" + tier + ")" : ""}\n${game}${when ? " · " + when : ""}\nvia Cheeto Picks. A second opinion, not betting advice. 21+.`;
+  const pl = card.querySelector(".pill"), cs = pl ? getComputedStyle(pl) : null;
+  const facts = [...card.querySelectorAll(".foot")].slice(0, 2).flatMap(f => [...f.children].map(k => k.textContent.trim().replace(/\s+/g, " "))).filter(Boolean);
   const url = location.origin && location.origin !== "null" ? location.origin + location.pathname : "";
-  try { if (navigator.share) { await navigator.share({ title: "Cheeto Picks", text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text + (url ? "\n" + url : "")); toast("Copied. Paste it anywhere."); }
-  catch (e) { toast("Couldn't copy. Press and hold the text to copy."); }
+  const text = `${pick}${tier ? " (" + tier + ")" : ""}\n${game}${when ? " · " + when : ""}\nvia Cheeto Picks. A second opinion, not betting advice. 21+.${url ? "\n" + url : ""}`;
+  let blob = null; const name = "cheeto-pick-" + pick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png";
+  try { blob = await pickImage({ tier, game, pick, when, facts, pillBg: cs && cs.backgroundColor, pillFg: cs && cs.color, site: url ? url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "Cheeto Picks" }); } catch (e) {}
+  try {
+    if (blob && navigator.canShare) {
+      const file = new File([blob], name, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Cheeto Picks", text }); return; }
+    }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  if (blob) return showImageModal(blob, text, name);
+  try { await navigator.clipboard.writeText(text); toast("Copied. Paste it anywhere."); } catch (e) { toast("Couldn't copy. Press and hold the text to copy."); }
 }
 function setTab(t) { state.tab = t; state.fade = true; if (t === "nfltest") loadNfl(); else if (t === "nfl") loadNflAny(); try { history.replaceState(null, "", "#" + t); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 document.addEventListener("click", async e => {
   const sh = e.target.closest("[data-share]"); if (sh) return sharePick(sh.closest("article.card"));
+  if (e.target.closest("[data-closeimg]") || (e.target.classList && e.target.classList.contains("imgmodal"))) { const m = document.querySelector(".imgmodal"); if (m) m.remove(); return; }
+  const ct = e.target.closest("[data-copytext]"); if (ct) { try { await navigator.clipboard.writeText(ct.closest(".imgmodal").dataset.text); toast("Text copied."); } catch (x) { toast("Couldn't copy."); } return; }
   if (e.target.closest("[data-dismiss-install]")) { store.set("cfb.installTip", "no"); return render(); }
   if (e.target.closest("[data-install]") && state.installPrompt) { try { state.installPrompt.prompt(); await state.installPrompt.userChoice; } catch (x) {} state.installPrompt = null; store.set("cfb.installTip", "no"); return render(); }
   const t = e.target.closest("[data-tab]"); if (t) return setTab(t.dataset.tab);
