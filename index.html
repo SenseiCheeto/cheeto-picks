@@ -897,7 +897,7 @@ function nflDisagree(d, filt, recOnly) {
     const r = g.r, lo = Math.min(g.a, g.b), hi = Math.max(g.a, g.b), pad = Math.max((hi - lo) * 0.4, 0.5), s0 = lo - pad, sp = (hi + pad) - s0;
     const pos = v => ((v - s0) / sp * 100).toFixed(1);
     const m = slate.filter(x => x.market === g.type && x.side === g.side && x.home === r.home_name && x.away === r.away_name && x.price != null).sort((x, y) => (y.edge || 0) - (x.edge || 0))[0];
-    const shop = m ? `<div class="small shop" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>` : `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+    const shop = m ? `<div class="small shop" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>` : nflNearShop(slate, g.type, g.side, r.home_name, r.away_name);
     return `<article class="card"><div class="top2"><span class="small muted">${esc(kickT(r.kickoff_utc))}</span>${pill(g.gap >= (g.type === "spreads" ? 6 : 8) ? "Suspect price" : "Lean")}</div>
       <div class="game">${esc(r.away_name)} at ${esc(r.home_name)} · ${g.type === "spreads" ? "Spread" : "Total"}</div>
       <div class="top2"><div class="big">${esc(g.lean)}</div><div class="gapnum">${g.gap.toFixed(1)}<small>pt gap</small></div></div>
@@ -1037,11 +1037,18 @@ function nflPassQ(r) {
   return !q || String(r.home_name).toLowerCase().includes(q) || String(r.away_name).toLowerCase().includes(q);
 }
 const nflPassT = (r, type) => (state.f.type === "all" || state.f.type === type) && nflPassQ(r);
+/* no exchange has the exact line: if the data notes the closest one, show it, clearly labelled as a different line */
+function nflNearShop(slate, mk, side, home, away) {
+  const n = (slate || []).find(x => x.market === mk && x.side === side && x.home === home && x.away === away && x.near_price != null);
+  if (!n) return `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+  const d = Number(n.near_diff), gap = d === 0.5 ? "half a point" : d === 1 ? "1 point" : d + " points";
+  return `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange has this exact line. Closest line: ${esc(n.near_pick)} <b>${n.near_price > 0 ? "+" : ""}${Math.round(n.near_price)}</b> at ${esc(n.near_venue)} (a different line, ${gap} away, so not the same bet).</div>`;
+}
 function nflBestPrice(d, b) {
   const mk = b.type === "spread" ? "spreads" : b.type === "total" ? "totals" : "h2h", side = b.type === "total" ? b.r.total_side : b.type === "spread" ? b.r.spread_side : b.r.ml_side;
   const m = (d.slate || []).filter(x => x.market === mk && x.side === side && x.home === b.r.home_name && x.away === b.r.away_name && x.price != null).sort((x, y) => (y.edge || 0) - (x.edge || 0))[0];
   return m ? `<div class="small shop" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>`
-    : `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+    : nflNearShop(d.slate, mk, side, b.r.home_name, b.r.away_name);
 }
 
 /* ----- This week ----- */
@@ -1273,16 +1280,24 @@ async function pickImage(info) {
   x.fillStyle = "#C9BFB4"; x.font = `500 46px ${BODY}`;
   wrapLines(x, info.game, W - 160, 3).forEach(l => { x.fillText(l, 80, y); y += 62; });
   if (info.when) { x.fillStyle = "#A69D93"; x.font = `500 40px ${BODY}`; x.fillText(info.when, 80, y + 6); y += 70; }
-  y += 20; x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 2; x.beginPath(); x.moveTo(80, y); x.lineTo(W - 80, y); x.stroke(); y += 70;
+  y += 20; x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 2; x.beginPath(); x.moveTo(80, y); x.lineTo(W - 80, y); x.stroke(); y += 56;
   x.fillStyle = "#EFEAE4"; x.font = `600 44px ${BODY}`;
-  (info.facts || []).slice(0, 3).forEach(l => { wrapLines(x, l, W - 160, 2).forEach(m => { x.fillText(m, 80, y); y += 62; }); y += 8; });
-  if ((info.shopLines || []).length && y < H - 330) {
+  (info.facts || []).slice(0, 3).forEach(l => { wrapLines(x, l, W - 160, 2).forEach(m => { x.fillText(m, 80, y); y += 56; }); y += 4; });
+  if ((info.shopLines || []).length && y < H - 300) {
     x.fillStyle = "#FF8A3D"; x.font = `700 30px ${DISPLAY}`; x.fillText("LINE SHOP", 80, y + 6); y += 52;
-    x.fillStyle = "#EFEAE4"; x.font = `500 36px ${BODY}`;
-    for (const l of info.shopLines) { for (const m of wrapLines(x, l.replace(/^Line shopping:\s*/i, ""), W - 160, 2)) { if (y > H - 250) break; x.fillText(m, 80, y); y += 50; } y += 6; }
+    x.fillStyle = "#EFEAE4";
+    const shopTxt = info.shopLines.map(l => l.replace(/^Line shopping:\s*/i, "")), room = (H - 215) - y;
+    let fs = 36, blocks;
+    for (; fs >= 20; fs -= 2) {   /* shrink until ALL the text fits, never cut it off */
+      x.font = `500 ${fs}px ${BODY}`;
+      blocks = shopTxt.map(t => wrapLines(x, t, W - 160, 99));
+      if (blocks.reduce((n, b) => n + b.length * Math.round(fs * 1.38) + 6, 0) <= room) break;
+    }
+    x.font = `500 ${fs}px ${BODY}`;
+    for (const b of blocks) { for (const m of b) { x.fillText(m, 80, y); y += Math.round(fs * 1.38); } y += 6; }
   }
-  x.fillStyle = "#A69D93"; x.font = `500 30px ${BODY}`;
-  wrapLines(x, "A second opinion, not betting advice. Past results don't predict future ones. 21+. Problem gambling? 1-800-GAMBLER.", W - 160, 3).forEach((l, i) => x.fillText(l, 80, H - 200 + i * 42));
+  x.fillStyle = "#A69D93"; x.font = `500 28px ${BODY}`;
+  wrapLines(x, "A second opinion, not betting advice. Past results don't predict future ones. 21+. Problem gambling? 1-800-GAMBLER.", W - 160, 3).forEach((l, i) => x.fillText(l, 80, H - 170 + i * 40));
   x.fillStyle = "#FF8A3D"; x.font = `700 34px ${DISPLAY}`; x.fillText(info.site || "Cheeto Picks", 80, H - 50);
   return new Promise(r => c.toBlob(r, "image/png"));
 }
@@ -1298,7 +1313,7 @@ async function sharePick(card) {
   const tier = q(".pill"), game = q(".game"), pick = q(".big"), when = q(".top2 .muted");
   const pl = card.querySelector(".pill"), cs = pl ? getComputedStyle(pl) : null;
   const facts = [...card.querySelectorAll(".foot")].slice(0, 2).flatMap(f => [...f.children].map(k => k.textContent.trim().replace(/\s+/g, " "))).filter(Boolean);
-  const shopLines = [...card.querySelectorAll(".shop")].map(e => e.textContent.trim().replace(/\s+/g, " ")).filter(t => t && !/no (exchange )?price/i.test(t)).slice(0, 2);
+  const shopLines = [...card.querySelectorAll(".shop")].map(e => e.textContent.trim().replace(/\s+/g, " ")).filter(t => t && !/no (exchange )?price/i.test(t)).slice(0, 3);
   const url = location.origin && location.origin !== "null" ? location.origin + location.pathname : "";
   const text = `${pick}${tier ? " (" + tier + ")" : ""}\n${game}${when ? " · " + when : ""}\nvia Cheeto Picks. A second opinion, not betting advice. 21+.${url ? "\n" + url : ""}`;
   let blob = null; const name = "cheeto-pick-" + pick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png";
