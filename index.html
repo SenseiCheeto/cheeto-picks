@@ -368,6 +368,19 @@ function icon(n) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 }
 
+/* ---------- bowl season: opt-outs and the transfer portal are not in the model ---------- */
+function etMD(d) { const x = new Date(d.toLocaleString("en-US", { timeZone: "America/New_York" })); return (x.getMonth() + 1) * 100 + x.getDate(); }
+function isBowlGame(dateStr) { const d = okd(dateStr); if (!d) return false; const md = etMD(d); return md >= 1213 || md <= 120; }   // Dec 13 to Jan 20
+function priceBacks(b) {
+  const mk = b.type === "moneyline" ? "ml" : b.type, side = b.type === "spread" ? b.game.spread_side : b.type === "total" ? b.game.total_side : b.game.ml_side;
+  return (state.edges || []).some(e => String(e.game_id) === String(b.game.game_id) && e.market === mk && e.side === side);
+}
+function bowlNote() {
+  const md = etMD(new Date());
+  if (!(md >= 1210 || md <= 121)) return null;
+  return "Bowl season: players can opt out for the draft and the transfer portal is open, and the model can't see most of that. For bowl games, a Strong tag drops to Lean unless a price edge agrees, and suggested stakes are cut in half.";
+}
+
 /* ---------- bets from a picks file ---------- */
 function betsOf(p) {
   const out = [];
@@ -379,6 +392,7 @@ function betsOf(p) {
     const pr = p.ml_side === "home" ? p.home_win_p : 1 - p.home_win_p;
     out.push({ type: "moneyline", game: p, pick: p.ml_pick + " " + fmtOdds(p.ml_odds), p: pr, ev: p.ml_ev, v: verdict(p.ml_ev, p.ml_odds >= LONG_ODDS, p.ml_odds > 0 && pr < AGAINST_P) });
   }
+  if (isBowlGame(p.date)) out.forEach(b => { b.bowl = true; if (b.v === "Strong" && !priceBacks(b)) b.v = "Lean"; });
   return out;
 }
 function gapsOf(p) {
@@ -458,7 +472,7 @@ function chipsHtml() {
     a && state.local && !state.cloud && (a.mode === "record" ? "Record " : "Picks ") + (a.ok ? "auto-updated " : "auto-update failed ") + new Date(a.time).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }),
     n && n + " graded picks"].filter(Boolean);
   const sn = staleNote(), stale = sn ? `<div class="stale-note" role="status">${esc(sn)}</div>` : "";
-  const so = offseasonNote(), over = so ? `<div class="season-note" role="status">${esc(so)}</div>` : "";
+  const so = offseasonNote() || (state.tab !== "nfl" && state.tab !== "how" ? bowlNote() : null), over = so ? `<div class="season-note" role="status">${esc(so)}</div>` : "";
   if (guideLink()) list.push("__guide__");
   return over + (list.length ? `<div class="chips">${list.map(t => t === "__guide__" ? guideLink() : `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") + stale;
 }
@@ -494,19 +508,19 @@ function viewWeek() {
   return h + filters + key + `<div id="results" style="display:flex;flex-direction:column;gap:22px">${resultsHtml()}</div>`;
 }
 /* Suggested stake: quarter Kelly on the adjusted chance, capped at 2% of bankroll. A rough guide, not advice. */
-function stakeHtml(p, dec) {
+function stakeHtml(p, dec, bowl) {
   const b = dec - 1; if (!(b > 0) || !(p > 0)) return "";
-  const q = Math.min(0.02, Math.max(0, (p * b - (1 - p)) / b) / 4);
-  return q > 0 ? `<div class="small muted" style="margin-top:6px">Suggested stake: <b>${(q * 100).toFixed(1)}u</b> (1u = 1% of your bankroll. A quarter of the Kelly size, max 2u).</div>` : "";
+  const q = Math.min(0.02, Math.max(0, (p * b - (1 - p)) / b) / 4) * (bowl ? 0.5 : 1);
+  return q > 0 ? `<div class="small muted" style="margin-top:6px">Suggested stake: <b>${(q * 100).toFixed(1)}u</b> (1u = 1% of your bankroll. A quarter of the Kelly size, max 2u${bowl ? ", cut in half because it is a bowl game" : ""}).</div>` : "";
 }
 function shopHtml(b) {
   const t = (b.type === "spread" ? b.game.spread_shop : b.type === "total" ? b.game.total_shop : b.game.ml_shop) || "";
   const mk = b.type === "moneyline" ? "ml" : b.type, side = b.type === "spread" ? b.game.spread_side : b.type === "total" ? b.game.total_side : b.game.ml_side;
   const pe = (state.edges || []).filter(e => String(e.game_id) === String(b.game.game_id) && e.market === mk && e.side === side).sort((x, y) => y.edge - x.edge)[0];
-  return (t ? `<div class="small muted" style="margin-top:6px">Line shopping: ${esc(t)}</div>` : "") +
-    (pe ? `<div class="small" style="margin-top:6px"><b class="pos">Price edge confirms:</b> ${esc(pe.venue)} ${pe.price > 0 ? "+" : ""}${pe.price} is ${spct(pe.edge)} better than Pinnacle's fair price.</div>` : "");
+  return (t ? `<div class="small muted shop" style="margin-top:6px">Line shopping: ${esc(t)}</div>` : "") +
+    (pe ? `<div class="small shop" style="margin-top:6px"><b class="pos">Price edge confirms:</b> ${esc(pe.venue)} ${pe.price > 0 ? "+" : ""}${pe.price} is ${spct(pe.edge)} better than Pinnacle's fair price.</div>` : "");
 }
-const PRICE_NOTE = "A price edge compares an exchange price with Pinnacle's no-vig number on the exact same line, after an assumed 1% fee (Kalshi's real, higher fee formula is used for Kalshi). No model is involved.";
+const PRICE_NOTE = "A price edge compares an exchange price with Pinnacle's no-vig number on the exact same line, after the fee each exchange charges for taking a posted price. Kalshi, Novig and Polymarket use their real fee formulas; the others use an assumed 1%. No model is involved.";
 function viewEdges() {
   const now = Date.now();
   const rows = (state.edges || []).filter(e => { const d = okd(e.date); return d && d.getTime() > now; });
@@ -549,7 +563,7 @@ function resultsHtml() {
       <div class="big">${esc(b.pick)}</div>
       <div class="meter" role="img" aria-label="Adjusted chance ${pct(b.p)}; break-even ${pct(be)}"><i style="width:${Math.max(0, Math.min(100, b.p * 100))}%"></i><u style="left:${be * 100}%"></u></div>
       <div class="foot small"><span>Chance <b>${pct(b.p)}</b> <span class="muted">(needs ${pct(be)})</span></span><span>Return <b>${spct(b.ev)}</b> per $1</span></div>
-      ${stakeHtml(b.p, b.type === "moneyline" ? decOdds(b.game.ml_odds) : decOdds(-110))}
+      ${stakeHtml(b.p, b.type === "moneyline" ? decOdds(b.game.ml_odds) : decOdds(-110), b.bowl)}
       ${shopHtml(b)}</article>`; }).join("") + `</div>`
     : `<div class="empty">${f.type !== "all" || f.q ? "Nothing matches those filters." : "No game clears the Lean bar this week. That is the model saying \"no edge\" everywhere, which is the most common result."}</div>`;
   h += `</section>`;
@@ -566,7 +580,7 @@ function resultsHtml() {
           <div class="dot line" style="left:${pos(g.a)}%"></div><div class="dot model" style="left:${pos(g.b)}%"></div>
           <div class="lab" style="left:${pos(g.a)}%"><b>Line</b> ${esc(g.la)}</div><div class="lab" style="left:${pos(g.b)}%"><b>Model</b> ${esc(g.lb)}</div></div>
         <div class="small" style="margin-top:8px"><b>${esc(g.lean)}</b> <span class="muted">at the usual price</span> <b>-110</b> <span class="muted">(the model treats every spread and total as -110)</span></div>
-        ${shopHtml(g)}${g.game[(g.type === "spread" ? "spread" : "total") + "_shop"] ? "" : `<div class="small muted" style="margin-top:6px">Line shopping: no price from your books or exchanges for this game yet.</div>`}
+        ${shopHtml(g)}${g.game[(g.type === "spread" ? "spread" : "total") + "_shop"] ? "" : `<div class="small muted shop" style="margin-top:6px">Line shopping: no price from your books or exchanges for this game yet.</div>`}
         ${g.big ? `<div class="warn">Model may be missing news (injury?)</div>` : ""}</article>`; }).join("") + `</div>`
       : `<div class="empty">${f.q || f.rec ? "Nothing matches those filters." : "No game has a gap big enough to list."}</div>`;
     h += `</section>`;
@@ -697,7 +711,7 @@ function viewHow() {
   return hero("The method", "How it works", "", "") + guideHtml(false) + `<section><h2>Price edges and the closing price</h2>
     <div class="steps">
     <div class="step"><h3>What a price edge is</h3><p>Pinnacle is the sharpest book we can see. After removing its fee (the "no-vig" price, using a method that puts more of the fee on long shots), its number is the best estimate of the true chance. If an exchange (Kalshi, Novig, ProphetX, Polymarket) offers the <b>same line</b> at a better price, that is a positive-value bet with no model involved. Lines that differ are skipped, because the fair chance changes with the number.</p></div>
-    <div class="step"><h3>How edges are labeled</h3><p>The edge is the expected return per $1 at that price, after an assumed 1% exchange fee (Kalshi charges more, about 3% to 5% of what you stake, so its own formula is used). <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden, because it is almost always a stale or mismatched price. Prices of +400 or longer are never shown, because big underdog prices are where fake edges hide. "Model agrees" means our model backs the same side. "Model has no view" means it is a pure price play. "Model picks the other side" is a warning: look closer before betting.</p></div>
+    <div class="step"><h3>How edges are labeled</h3><p>The edge is the expected return per $1 at that price, after the exchange's fee for taking a posted price. Kalshi, Novig and Polymarket use their real fee formulas (roughly 1% to 7% of what you stake, depending on the price); the others use an assumed 1%. <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden, because it is almost always a stale or mismatched price. Prices of +400 or longer are never shown, because big underdog prices are where fake edges hide. "Model agrees" means our model backs the same side. "Model has no view" means it is a pure price play. "Model picks the other side" is a warning: look closer before betting.</p></div>
     <div class="step"><h3>Suggested stake</h3><p>A quarter of the Kelly size, max 2u, using Pinnacle's fair chance. 1u is 1% of your bankroll. Check the price on the exchange before betting. These prices move fast and can be gone by the time you look.</p></div>
     <div class="step"><h3>Beating the closing price</h3><p>The Sharpness table on the Record tab compares the Pinnacle price we first saw with its last price before kickoff. Beating it more often than not is the standard early sign that a bet was a real edge. It needs far fewer bets than win-loss results, but wait for about 30 picks in a group before trusting it.</p></div>
     <div class="step"><h3>When prices are saved</h3><p>Every picks run saves Pinnacle's price. Two small extra runs (Wednesday 5 PM and Saturday 6 PM Eastern) catch the closing price for midweek and late Saturday games. The closing price is the last one seen before kickoff, not a true close, and runs only count if they happen within 10 hours of kickoff.</p></div>
@@ -883,7 +897,7 @@ function nflDisagree(d, filt, recOnly) {
     const r = g.r, lo = Math.min(g.a, g.b), hi = Math.max(g.a, g.b), pad = Math.max((hi - lo) * 0.4, 0.5), s0 = lo - pad, sp = (hi + pad) - s0;
     const pos = v => ((v - s0) / sp * 100).toFixed(1);
     const m = slate.filter(x => x.market === g.type && x.side === g.side && x.home === r.home_name && x.away === r.away_name && x.price != null).sort((x, y) => (y.edge || 0) - (x.edge || 0))[0];
-    const shop = m ? `<div class="small" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>` : `<div class="small muted" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+    const shop = m ? `<div class="small shop" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>` : `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
     return `<article class="card"><div class="top2"><span class="small muted">${esc(kickT(r.kickoff_utc))}</span>${pill(g.gap >= (g.type === "spreads" ? 6 : 8) ? "Suspect price" : "Lean")}</div>
       <div class="game">${esc(r.away_name)} at ${esc(r.home_name)} · ${g.type === "spreads" ? "Spread" : "Total"}</div>
       <div class="top2"><div class="big">${esc(g.lean)}</div><div class="gapnum">${g.gap.toFixed(1)}<small>pt gap</small></div></div>
@@ -969,7 +983,7 @@ function viewNfl() {
   h += nflRecord(d);
   h += nflRecordTables(d);
   h += modelSection(d);
-  h += `<section><h2>Edges right now</h2><p class="note">An exchange price that beats Pinnacle's no-fee price on the same line by 2% to 10% after fees. Kalshi's real fee formula is used for Kalshi, 1% for the others. Small venues can have thin limits, and big underdog prices are where fake edges hide, so none of these are bets yet.</p>`;
+  h += `<section><h2>Edges right now</h2><p class="note">An exchange price that beats Pinnacle's no-fee price on the same line by 2% to 10% after fees. Kalshi, Novig and Polymarket use their real fee formulas, and the others use 1%. Small venues can have thin limits, and big underdog prices are where fake edges hide, so none of these are bets yet.</p>`;
   h += edges.length ? `<div class="box"><table class="stack"><thead><tr><th>Kickoff</th><th>Game</th><th>Pick</th><th>Venue</th><th class="n">Price</th><th class="n">Edge</th><th>Tier</th><th class="n">Stake</th></tr></thead><tbody>` + edges.map(e => `<tr><td class="full">${esc(kick(e.date))}</td><td data-label="Game">${esc(e.away)} at ${esc(e.home)}</td><td data-label="Pick">${esc(e.pick)}</td><td data-label="Venue">${esc(e.venue)}</td><td class="n" data-label="Price">${e.price > 0 ? "+" : ""}${Math.round(e.price)}</td><td class="n pos" data-label="Edge">${spct(e.edge)}</td><td data-label="Tier">${pill(e.tier)}</td><td class="n" data-label="Stake">${Number(e.stake_u).toFixed(1)}u</td></tr>`).join("") + `</tbody></table></div>`
     : `<div class="empty">No edges at the last run. That is normal: edges are rare, and exchanges post many NFL lines late in the week.</div>`;
   h += `</section><section><h2>Did we beat the closing price?</h2><p class="note">The price we saw first versus Pinnacle's last price before kickoff. Beating it more often than not is the best early sign an edge is real. It needs about 30 checked edges before it means much.${d.log ? ` Edges logged so far: ${d.log}.` : ""}</p>`;
@@ -996,8 +1010,12 @@ function nflNav() {
   const s = state.nflSub || "week";
   return `<div class="filters" role="group" aria-label="NFL sections"><div class="seg">${nflSubs.map(([k, n]) => `<button data-nsub="${k}" aria-pressed="${s === k}">${n}</button>`).join("")}</div></div>`;
 }
+function nflPlayoffNote() {
+  const now = Date.now(), up = ((state.nfl && state.nfl.model) || []).some(r => Number(r.week) >= 19 && (okd(r.kickoff_utc) || { getTime: () => 0 }).getTime() > now);
+  return up ? `<div class="panel" role="note"><h3>Playoff games</h3><p class="note">Playoff picks are held to a higher bar. The model needs a 2-point spread gap (not 1.5), a Strong total drops to Lean, and every suggested stake is cut in half. There are few games, teams rest unevenly, and the betting market is at its sharpest.</p></div>` : "";
+}
 function nflWarn() {
-  return `<div class="panel" role="note"><h3>Read this first</h3><p class="note"><b>Everything on this tab is practice, and nobody is asked to bet it.</b> In a re-test on ${NFLB.games} NFL games (${NFLB.years}, each predicted only from earlier games), our model's side beat the point spread ${NFLB.all} of the time overall, and ${NFLB.sp} when it disagreed with the line by 1.5+ points (${NFLB.spn} games). Break-even is 52.4%, and a result this close to it is well within normal luck. On totals it won ${NFLB.tt} at 3+ points (${NFLB.ttn} games), which is not proof of an edge either. The NFL betting line is one of the hardest numbers to beat, so treat every pick here as a second opinion, not a sure thing. For information and entertainment only. Not betting advice. Bet only what you can afford to lose. Must be 21+ where required. If gambling is a problem, call or text 1-800-GAMBLER.</p></div>`;
+  return nflPlayoffNote() + `<div class="panel" role="note"><h3>Read this first</h3><p class="note"><b>Everything on this tab is practice, and nobody is asked to bet it.</b> In a re-test on ${NFLB.games} NFL games (${NFLB.years}, each predicted only from earlier games), our model's side beat the point spread ${NFLB.all} of the time overall, and ${NFLB.sp} when it disagreed with the line by 1.5+ points (${NFLB.spn} games). Break-even is 52.4%, and a result this close to it is well within normal luck. On totals it won ${NFLB.tt} at 3+ points (${NFLB.ttn} games), which is not proof of an edge either. The NFL betting line is one of the hardest numbers to beat, so treat every pick here as a second opinion, not a sure thing. For information and entertainment only. Not betting advice. Bet only what you can afford to lose. Must be 21+ where required. If gambling is a problem, call or text 1-800-GAMBLER.</p></div>`;
 }
 function nflWeekRows(d) {
   const now = Date.now(), end = nflWeekEnd();
@@ -1022,8 +1040,8 @@ const nflPassT = (r, type) => (state.f.type === "all" || state.f.type === type) 
 function nflBestPrice(d, b) {
   const mk = b.type === "spread" ? "spreads" : b.type === "total" ? "totals" : "h2h", side = b.type === "total" ? b.r.total_side : b.type === "spread" ? b.r.spread_side : b.r.ml_side;
   const m = (d.slate || []).filter(x => x.market === mk && x.side === side && x.home === b.r.home_name && x.away === b.r.away_name && x.price != null).sort((x, y) => (y.edge || 0) - (x.edge || 0))[0];
-  return m ? `<div class="small" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>`
-    : `<div class="small muted" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
+  return m ? `<div class="small shop" style="margin-top:6px"><b>Best price now:</b> ${esc(m.pick)} <b>${m.price > 0 ? "+" : ""}${Math.round(m.price)}</b> at ${esc(m.venue)}${m.edge != null ? ` <span class="muted">(${spct(m.edge)} vs the sharp book)</span>` : ""}</div>`
+    : `<div class="small muted shop" style="margin-top:6px">Line shopping: no exchange price for this bet yet.</div>`;
 }
 
 /* ----- This week ----- */
@@ -1163,7 +1181,7 @@ function viewNflHow() {
     st("4. Label", "<b>Lean</b> = spread gap of 1.5+ points (half-size practice pick). <b>Strong</b> = total gap of 3+ points (full-size practice pick). <b>No edge</b> = smaller. <b>Suspect price</b> = 6+ points on a spread or 8+ on a total, which usually means the model is missing news. Winner picks are tracked but never staked, because they lost money in testing.") +
     `</div></section><section><h2>Price edges</h2><div class="steps">` +
     st("What a price edge is", "Pinnacle is the sharpest book we can see. After removing its fee, its number is the best estimate of the true chance. If an exchange (Kalshi, Novig, ProphetX, Polymarket) offers the <b>same line</b> at a better price, that is a positive-value bet with no model involved. Lines that differ are skipped.") +
-    st("How edges are labeled", "The edge is the expected return per $1 after an assumed 1% exchange fee (Kalshi's own, higher fee formula is used for Kalshi). <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden as a stale price. For NFL, underdogs at <b>+300 or longer</b> are never shown, because big underdog prices are where fake edges hide.") +
+    st("How edges are labeled", "The edge is the expected return per $1 after the exchange's fee for taking a posted price (Kalshi, Novig and Polymarket use their real fee formulas; the others use an assumed 1%). <b>Lean</b> is 2% to 4%. <b>Strong</b> is 4% or more. Anything over 10% is hidden as a stale price. For NFL, underdogs at <b>+300 or longer</b> are never shown, because big underdog prices are where fake edges hide.") +
     st("Beating the closing price", "The Sharpness table compares the Pinnacle price we first saw with its last price before kickoff. Beating it more often than not is the standard early sign a bet was a real edge. It needs about 30 edges before it means much.") +
     st("When it runs", "The NFL runs Thursday 3:30 PM and 7:30 PM, Saturday 12:30 PM, Sunday 8:30 AM and 12:30 PM, Monday 7:30 PM, and a results update Tuesday 5:30 PM, all Eastern. A closing price is the last one seen before kickoff, not a true close.") +
     `</div></section><section><h2>What the re-test found</h2><p class="note">${NFLB.games} games from ${NFLB.years}, each predicted using only earlier games, with the model re-trained every week.</p>
@@ -1258,6 +1276,11 @@ async function pickImage(info) {
   y += 20; x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 2; x.beginPath(); x.moveTo(80, y); x.lineTo(W - 80, y); x.stroke(); y += 70;
   x.fillStyle = "#EFEAE4"; x.font = `600 44px ${BODY}`;
   (info.facts || []).slice(0, 3).forEach(l => { wrapLines(x, l, W - 160, 2).forEach(m => { x.fillText(m, 80, y); y += 62; }); y += 8; });
+  if ((info.shopLines || []).length && y < H - 330) {
+    x.fillStyle = "#FF8A3D"; x.font = `700 30px ${DISPLAY}`; x.fillText("LINE SHOP", 80, y + 6); y += 52;
+    x.fillStyle = "#EFEAE4"; x.font = `500 36px ${BODY}`;
+    for (const l of info.shopLines) { for (const m of wrapLines(x, l.replace(/^Line shopping:\s*/i, ""), W - 160, 2)) { if (y > H - 250) break; x.fillText(m, 80, y); y += 50; } y += 6; }
+  }
   x.fillStyle = "#A69D93"; x.font = `500 30px ${BODY}`;
   wrapLines(x, "A second opinion, not betting advice. Past results don't predict future ones. 21+. Problem gambling? 1-800-GAMBLER.", W - 160, 3).forEach((l, i) => x.fillText(l, 80, H - 200 + i * 42));
   x.fillStyle = "#FF8A3D"; x.font = `700 34px ${DISPLAY}`; x.fillText(info.site || "Cheeto Picks", 80, H - 50);
@@ -1275,10 +1298,11 @@ async function sharePick(card) {
   const tier = q(".pill"), game = q(".game"), pick = q(".big"), when = q(".top2 .muted");
   const pl = card.querySelector(".pill"), cs = pl ? getComputedStyle(pl) : null;
   const facts = [...card.querySelectorAll(".foot")].slice(0, 2).flatMap(f => [...f.children].map(k => k.textContent.trim().replace(/\s+/g, " "))).filter(Boolean);
+  const shopLines = [...card.querySelectorAll(".shop")].map(e => e.textContent.trim().replace(/\s+/g, " ")).filter(t => t && !/no (exchange )?price/i.test(t)).slice(0, 2);
   const url = location.origin && location.origin !== "null" ? location.origin + location.pathname : "";
   const text = `${pick}${tier ? " (" + tier + ")" : ""}\n${game}${when ? " · " + when : ""}\nvia Cheeto Picks. A second opinion, not betting advice. 21+.${url ? "\n" + url : ""}`;
   let blob = null; const name = "cheeto-pick-" + pick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png";
-  try { blob = await pickImage({ tier, game, pick, when, facts, pillBg: cs && cs.backgroundColor, pillFg: cs && cs.color, site: url ? url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "Cheeto Picks" }); } catch (e) {}
+  try { blob = await pickImage({ tier, game, pick, when, facts, shopLines, pillBg: cs && cs.backgroundColor, pillFg: cs && cs.color, site: url ? url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "Cheeto Picks" }); } catch (e) {}
   try {
     if (blob && navigator.canShare) {
       const file = new File([blob], name, { type: "image/png" });
