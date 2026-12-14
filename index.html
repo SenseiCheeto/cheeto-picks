@@ -315,7 +315,7 @@ const BET = { spread: "Point spread", total: "Total points", moneyline: "Winner 
 const BETSHORT = { spread: "Spread", total: "Total", moneyline: "Winner" };
 const GROUPS = ["Recommended bets", "Not bets: no edge (tracked to check the labels)", "Not bets: flagged (long shots and generous prices)"];
 
-let state = { local: false, hasKey: false, picks: [], pickFile: null, graded: [], edges: [], clv: [], tab: "week", status: null, f: { type: "all", rec: false, q: "" } };
+let state = { local: false, hasKey: false, picks: [], pickFile: null, graded: [], edges: [], clv: [], fcs: null, tab: "week", status: null, f: { type: "all", rec: false, q: "" } };
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -484,7 +484,7 @@ const cell = (n, l) => `<div class="cell"><b>${n}</b><span>${l}</span></div>`;
 /* ---------- This week ---------- */
 function viewWeek() {
   const P = state.picks.filter(pregame);
-  if (!P.length) return hero("This week's board", "No picks yet", "", "") + emptyPicks();
+  if (!P.length) { const fh = fcsCards(); return hero("This week's board", "No picks yet", "", "") + (fh ? `<section><h2>FCS picks</h2><div class="cards">${fh}</div></section>` : "") + emptyPicks(); }
   const games = [...P].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const bets = games.flatMap(betsOf);
   const rec = bets.filter(b => isRec(b.v));
@@ -550,13 +550,29 @@ function sharpHtml() {
     c.map(r => `<tr><td class="full">${esc(r.group)}</td><td data-label="Picks" class="n">${r.n}</td><td data-label="Beat" class="n">${r.beat}</td><td data-label="Same" class="n">${r.same}</td><td data-label="Worse" class="n">${r.worse}</td><td data-label="Beat %" class="n ${r.beat_pct != null && r.beat_pct > 0.5 ? "pos" : ""}">${r.beat_pct == null ? "–" : (r.beat_pct * 100).toFixed(0) + "%"}</td><td data-label="Average" class="n">${r.avg >= 0 ? "+" : ""}${r.avg.toFixed(2)} ${r.unit}</td></tr>`).join("") + `</tbody></table></div></section>`;
   return h;
 }
+/* FCS picks come from a separate, experimental engine. They sit in the Recommended list with a tag until their own record clears a bar. */
+function fcsCards() {
+  const F = state.fcs; if (!F || !Array.isArray(F.picks)) return "";
+  const st = F.status || {}, grad = !!st.graduated, f = state.f, now = Date.now();
+  const rows = F.picks.filter(p => { const k = okd(p.kickoff); return k && k.getTime() > now && (f.type === "all" || f.type === p.market) && (!f.q || (p.home + " " + p.away).toLowerCase().includes(f.q.toLowerCase())); })
+    .sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)));
+  const rec = st.graded ? `Record so far ${st.wins}-${st.losses}${st.pushes ? "-" + st.pushes : ""} (${st.graded} graded)` : "No graded FCS picks yet";
+  const need = `It graduates after ${st.need_bets || 200} graded bets with a win rate of about ${st.needs_win_pct ? Math.round(st.needs_win_pct * 1000) / 10 : 57}% or better.`;
+  return rows.map(p => `<article class="card fcs"><div class="top2"><span class="small muted">${esc(kick(p.kickoff))}</span><span class="pill ${grad ? "Lean" : "NoEdge"}">${grad ? "FCS" : "FCS \u00b7 experimental"}</span></div>
+      <div class="game">${esc(p.away)} at ${esc(p.home)} \u00b7 ${p.market === "total" ? "Total points" : "Point spread"}</div>
+      <div class="big">${esc(p.pick)}</div>
+      <div class="foot small"><span>Model <b>${esc(String(p.model))}</b> <span class="muted">vs line ${esc(String(p.line))}</span></span><span><b>${fmtNum(p.gap)}</b> pt gap</span></div>
+      <div class="small muted" style="margin-top:8px">${grad ? "FCS has earned its place: its record cleared the bar. Suggested size 0.5u at -110." : "Experimental: no bet size and no alerts. " + need}</div>
+      <div class="small muted">${esc(rec)}.</div></article>`).join("");
+}
 function resultsHtml() {
   const f = state.f;
   const games = state.picks.filter(pregame).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const recs = games.flatMap(betsOf).filter(b => isRec(b.v) && passes(b.game, b.type)).sort((a, b) => b.ev - a.ev);
   const gaps = games.flatMap(gapsOf).filter(g => passes(g.game, g.type) && (!f.rec || isRec(g.v))).sort((a, b) => b.gap - a.gap).slice(0, 12);
   let h = `<section><h2>Recommended bets</h2><p class="note">Only Strong and Lean count. The model was about as accurate as the betting market in backtests, so treat these as a second opinion, not a sure thing. The tick on each bar is the win rate needed to break even.${recs.some(b => b.type === "total") ? " Note: totals are the model's weakest bet." : ""}</p>`;
-  h += recs.length ? `<div class="cards">` + recs.map(b => {
+  const fcsH = fcsCards();
+  h += (recs.length || fcsH) ? `<div class="cards">` + recs.map(b => {
     const be = b.type === "moneyline" ? 1 / decOdds(b.game.ml_odds) : 1 / decOdds(-110);
     return `<article class="card"><div class="top2"><span class="small muted">${esc(kick(b.game.date))}</span>${pill(b.v)}</div>
       <div class="game">${esc(b.game.away)} at ${esc(b.game.home)} · ${BET[b.type]}</div>
@@ -564,7 +580,7 @@ function resultsHtml() {
       <div class="meter" role="img" aria-label="Adjusted chance ${pct(b.p)}; break-even ${pct(be)}"><i style="width:${Math.max(0, Math.min(100, b.p * 100))}%"></i><u style="left:${be * 100}%"></u></div>
       <div class="foot small"><span>Chance <b>${pct(b.p)}</b> <span class="muted">(needs ${pct(be)})</span></span><span>Return <b>${spct(b.ev)}</b> per $1</span></div>
       ${stakeHtml(b.p, b.type === "moneyline" ? decOdds(b.game.ml_odds) : decOdds(-110), b.bowl)}
-      ${shopHtml(b)}</article>`; }).join("") + `</div>`
+      ${shopHtml(b)}</article>`; }).join("") + fcsH + `</div>`
     : `<div class="empty">${f.type !== "all" || f.q ? "Nothing matches those filters." : "No game clears the Lean bar this week. That is the model saying \"no edge\" everywhere, which is the most common result."}</div>`;
   h += `</section>`;
 
@@ -1416,7 +1432,7 @@ async function poll() {
 }
 async function loadLocal() {
   const d = await (await fetch("/api/data")).json();
-  state.picks = d.picks; state.pickFile = d.picks_file; state.graded = d.graded; state.edges = d.edges || []; state.clv = d.clv || [];
+  state.picks = d.picks; state.pickFile = d.picks_file; state.graded = d.graded; state.edges = d.edges || []; state.clv = d.clv || []; state.fcs = d.fcs || null;
   state.cloud = d.source === "cloud"; if (state.cloud) state.updated = d.updated;
 }
 function parseCSV(txt) {
@@ -1444,11 +1460,11 @@ function parseCSV(txt) {
   if (!state.local) {
     if (state.tab === "run" || state.tab === "nfltest") state.tab = "week";
     let emb = null; try { emb = JSON.parse($("#embedded").textContent); } catch (e) {}
-    if (emb && emb.picks) { state.embedded = true; state.picks = emb.picks; state.pickFile = emb.picks_file; state.graded = emb.graded || []; state.edges = emb.edges || []; state.clv = emb.clv || []; }
+    if (emb && emb.picks) { state.embedded = true; state.picks = emb.picks; state.pickFile = emb.picks_file; state.graded = emb.graded || []; state.edges = emb.edges || []; state.clv = emb.clv || []; state.fcs = emb.fcs || null; }
     else {
       try {   // on the public site, the latest picks sit next to this page in data.json
         const r = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
-        if (r.ok) { const j = await r.json(); if (j && (j.picks || j.graded)) { state.embedded = true; state.picks = j.picks || []; state.pickFile = j.picks_file; state.graded = j.graded || []; state.edges = j.edges || []; state.clv = j.clv || []; state.updated = j.updated; } }
+        if (r.ok) { const j = await r.json(); if (j && (j.picks || j.graded)) { state.embedded = true; state.picks = j.picks || []; state.pickFile = j.picks_file; state.graded = j.graded || []; state.edges = j.edges || []; state.clv = j.clv || []; state.fcs = j.fcs || null; state.updated = j.updated; } }
       } catch (e) {}
       if (!state.embedded) {
         try { const p = JSON.parse(store.get("cfb.picks") || "null"); if (p) { state.picks = p.rows; state.pickFile = p.name; } } catch (e) {}
